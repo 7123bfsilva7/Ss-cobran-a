@@ -20,6 +20,7 @@ let records = [];
 let routes = [];
 let selectedCustomer = null;
 let currentScreen = "homeScreen";
+let selectedDayISO = null;
 
 const brl = value =>
   Number(value || 0).toLocaleString("pt-BR", {
@@ -125,15 +126,21 @@ async function auth(action) {
   currentUser = result.data.user;
   showApp(true);
   await load();
+  await checkPushStatus();
 }
 
 $("login").onclick = () => auth("login");
 $("signup").onclick = () => auth("signup");
 
 $("logout").onclick = async () => {
-  await db.auth.signOut();
+  if (db) await db.auth.signOut();
+
   currentUser = null;
+  records = [];
+  routes = [];
+
   showApp(false);
+  pushButtonState(false);
 };
 
 /* =========================
@@ -307,17 +314,18 @@ function renderCalendar() {
 
   $("weekTotal").textContent = brl(weekTotal);
 
-  document.querySelectorAll("[data-date]").forEach(button => {
+  document.querySelectorAll("#weekCalendar [data-date]").forEach(button => {
     button.onclick = () => {
-      const date = button.dataset.date;
-      const items = pendingRebotes().filter(
-        item => item.due_date === date
+      selectedDayISO = button.dataset.date;
+
+      const dayItems = pendingRebotes().filter(
+        item => item.due_date === selectedDayISO
       );
 
       $("selectedDayTitle").textContent =
-        `Cobranças de ${dateBR(date)}`;
+        `Cobranças de ${dateBR(selectedDayISO)}`;
 
-      renderChargeList("selectedDayList", items);
+      renderChargeList("selectedDayList", dayItems);
       openScreen("dayScreen");
     };
   });
@@ -363,10 +371,7 @@ function renderChargeList(containerId, items) {
   }).join("");
 
   container.querySelectorAll("[data-received]").forEach(button => {
-    button.onclick = () => updateInstallment(
-      button.dataset.received,
-      "paid"
-    );
+    button.onclick = () => updateInstallment(button.dataset.received);
   });
 }
 
@@ -374,10 +379,10 @@ function renderChargeList(containerId, items) {
    MARCAR RECEBIMENTO
 ========================= */
 
-async function updateInstallment(id, status) {
+async function updateInstallment(id) {
   const { error } = await db
     .from("installments")
-    .update({ status })
+    .update({ status: "paid" })
     .eq("id", id)
     .eq("user_id", currentUser.id);
 
@@ -388,13 +393,14 @@ async function updateInstallment(id, status) {
 
   await load();
 
-  if (currentScreen === "todayScreen") renderTodayList();
-  if (currentScreen === "dayScreen") {
-    const date = $("selectedDayTitle").textContent;
-    const iso = date.split("/").reverse().join("-");
+  if (currentScreen === "todayScreen") {
+    renderTodayList();
+  }
+
+  if (currentScreen === "dayScreen" && selectedDayISO) {
     renderChargeList(
       "selectedDayList",
-      pendingRebotes().filter(item => item.due_date === iso)
+      pendingRebotes().filter(item => item.due_date === selectedDayISO)
     );
   }
 }
@@ -459,8 +465,6 @@ function renderCustomers() {
   );
 
   $("customerList").innerHTML = filtered.map(customer => {
-    const route = routes.find(r => r.id === customer.route_id);
-
     const customerRebotes = (customer.sales || [])
       .filter(sale => sale.is_rebote)
       .flatMap(sale => sale.installments || []);
@@ -677,7 +681,6 @@ function renderRoutes() {
 
 /* =========================
    NOTIFICAÇÕES PUSH
-   PRESERVADAS
 ========================= */
 
 function urlBase64ToUint8Array(base64String) {
@@ -694,6 +697,62 @@ function urlBase64ToUint8Array(base64String) {
   return Uint8Array.from(
     [...raw].map(c => c.charCodeAt(0))
   );
+}
+
+function pushButtonState(active) {
+  const button = $("enablePush");
+
+  if (!button) return;
+
+  button.classList.toggle("hidden", active);
+
+  if (active) {
+    msg("pushmsg", "Notificações ativadas neste iPhone.");
+  }
+}
+
+async function checkPushStatus() {
+  const button = $("enablePush");
+
+  if (!button) return;
+
+  if (
+    !("serviceWorker" in navigator) ||
+    !("PushManager" in window) ||
+    !("Notification" in window) ||
+    Notification.permission !== "granted" ||
+    !db ||
+    !currentUser
+  ) {
+    pushButtonState(false);
+    return;
+  }
+
+  try {
+    const registration = await navigator.serviceWorker.ready;
+    const subscription =
+      await registration.pushManager.getSubscription();
+
+    if (!subscription) {
+      pushButtonState(false);
+      return;
+    }
+
+    const { data, error } = await db
+      .from("push_subscriptions")
+      .select("endpoint")
+      .eq("user_id", currentUser.id)
+      .eq("endpoint", subscription.endpoint)
+      .maybeSingle();
+
+    if (error) throw error;
+
+    pushButtonState(!!data);
+
+  } catch (error) {
+    console.error("Erro ao verificar notificações:", error);
+    pushButtonState(false);
+  }
 }
 
 async function enablePush() {
@@ -768,14 +827,17 @@ async function enablePush() {
     if (error) throw error;
 
     msg("pushmsg", "Notificações ativadas neste iPhone.");
+    pushButtonState(true);
 
   } catch (error) {
     console.error(error);
+
     msg(
       "pushmsg",
       "Não foi possível ativar: " +
       (error?.message || "erro desconhecido")
     );
+
   } finally {
     button.disabled = false;
   }
@@ -807,21 +869,29 @@ async function init() {
   if (data.session) {
     currentUser = data.session.user;
     showApp(true);
+
     await load();
+    await checkPushStatus();
+
   } else {
     showApp(false);
+    pushButtonState(false);
   }
 
   db.auth.onAuthStateChange((_event, session) => {
     if (session) {
       currentUser = session.user;
       showApp(true);
-      load();
+
+      load().then(() => checkPushStatus());
+
     } else {
       currentUser = null;
       records = [];
       routes = [];
+
       showApp(false);
+      pushButtonState(false);
     }
   });
 }
