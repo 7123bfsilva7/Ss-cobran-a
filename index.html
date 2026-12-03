@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#080f1d">
+  <meta name="theme-color" content="#101d35">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="manifest" href="/manifest.webmanifest">
@@ -13,13 +13,12 @@
   <title>SS Cobranças</title>
 </head>
 <body>
-
 <header>
   <div class="brand">
     <div class="mark">SS</div>
     <div>
       <h1>SS COBRANÇAS</h1>
-      <small>Controle de rebotes</small>
+      <small>Gestão de recebimentos</small>
     </div>
   </div>
   <button id="logout" class="ghost hidden">Sair</button>
@@ -29,289 +28,129 @@
   <section id="auth" class="panel">
     <h2>Acessar sua conta</h2>
     <p>Entre para sincronizar suas cobranças.</p>
-    <input id="email" type="email" placeholder="E-mail">
-    <input id="password" type="password" placeholder="Senha">
+    <input id="email" type="email" placeholder="E-mail" autocomplete="email">
+    <input id="password" type="password" placeholder="Senha" autocomplete="current-password">
     <button id="login">Entrar</button>
     <button id="signup" class="secondary">Criar conta</button>
     <p id="authmsg" class="muted"></p>
   </section>
 
   <section id="app" class="hidden">
+    <section class="panel" id="notificationsPanel">
+      <h2>Notificações</h2>
+      <p class="hint">
+        Ative os avisos neste iPhone e escolha em quais horários deseja receber lembretes das parcelas que vencem hoje.
+      </p>
 
-    <!-- TELA INICIAL -->
-    <section id="homeScreen">
-      <div class="page-heading">
-        <h2>Visão geral</h2>
-        <p>Seu resumo de recebimentos</p>
+      <button type="button" id="enablePush" class="secondary">
+        Ativar notificações neste iPhone
+      </button>
+
+      <p id="pushmsg" class="muted" aria-live="polite"></p>
+
+      <div class="notification-settings">
+        <h3>Preferências de envio</h3>
+
+        <button type="button" id="notificationsMasterToggle" class="toggle-button" aria-pressed="true">
+          Notificações gerais: ativadas
+        </button>
+
+        <button type="button" id="morningToggle" class="toggle-button" aria-pressed="false">
+          Aviso das 07h: desativado
+        </button>
+
+        <button type="button" id="eveningToggle" class="toggle-button" aria-pressed="true">
+          Aviso das 18h: ativado
+        </button>
+
+        <p class="hint">
+          Horários de Brasília. Desativar as notificações gerais pausa os dois horários sem apagar suas preferências individuais.
+        </p>
+
+        <p id="notificationmsg" class="muted" aria-live="polite"></p>
       </div>
+    </section>
 
-      <section class="panel daily-summary">
-        <small>RESUMO DE HOJE</small>
-        <h2 id="todayTotal">R$ 0,00</h2>
-        <p id="todayDetails">0 cobranças · 0 clientes</p>
-        <button id="todayButton">Ver cobranças de hoje</button>
-      </section>
+    <div class="stats">
+      <article>
+        <small>Clientes</small>
+        <strong id="clientCount">0</strong>
+      </article>
 
-      <div class="stats">
-        <article>
-          <small>Rebotes</small>
-          <strong id="reboteCount">0</strong>
-          <span id="reboteTotal">R$ 0,00</span>
-        </article>
-        <article>
-          <small>Recebidos</small>
-          <strong id="receivedCount">0</strong>
-          <span id="receivedTotal">R$ 0,00</span>
-        </article>
-        <article>
-          <small>Vencidos</small>
-          <strong id="overdueCount">0</strong>
-          <span id="overdueTotal">R$ 0,00</span>
-        </article>
-      </div>
+      <article>
+        <small>Recebido</small>
+        <strong id="paidTotal">R$ 0,00</strong>
+      </article>
 
-      <h3 class="section-title">Acessos rápidos</h3>
+      <article>
+        <small>A receber</small>
+        <strong id="openTotal">R$ 0,00</strong>
+      </article>
+    </div>
 
-      <div class="quick-access">
-        <button type="button" data-screen="customersScreen">
-          <span>♙</span>
-          Clientes
-        </button>
+    <nav>
+      <button class="tab active" data-tab="new">Nova venda</button>
+      <button class="tab" data-tab="list">Clientes</button>
+    </nav>
 
-        <button type="button" data-screen="reboteScreen">
-          <span>＋</span>
-          Adicionar rebote
-        </button>
+    <section id="new" class="panel">
+      <h2>Cadastrar venda</h2>
 
-        <button type="button" data-screen="routesScreen">
-          <span>⌖</span>
-          Rotas
-        </button>
+      <form id="saleForm">
+        <label>
+          Nome do cliente
+          <input id="customer" required placeholder="Nome completo">
+        </label>
 
-        <button type="button" data-screen="notificationsScreen">
-          <span>♧</span>
-          Notificações
-        </button>
-      </div>
+        <label>
+          WhatsApp
+          <input id="phone" placeholder="DDD + número" inputmode="tel">
+        </label>
 
-      <section class="panel calendar-panel">
-        <h3>Calendário semanal</h3>
-        <p class="hint">Toque em um dia para consultar as cobranças</p>
+        <div class="twocol">
+          <label>
+            Valor total (R$)
+            <input id="amount" type="number" min="0.01" step="0.01" required>
+          </label>
 
-        <div id="weekCalendar" class="week-calendar"></div>
-
-        <div class="week-total">
-          <span>Total previsto na semana</span>
-          <strong id="weekTotal">R$ 0,00</strong>
+          <label>
+            Parcelas
+            <input id="parts" type="number" min="1" max="60" value="1" required>
+          </label>
         </div>
 
-        <!-- RESUMO DO DIA SELECIONADO -->
-        <section id="selectedDayPreview" class="selected-day-summary hidden">
-          <h3 id="selectedCalendarDay">Cobranças do dia</h3>
-          <p id="selectedCalendarDetails" class="hint">
-            Consulte as cobranças previstas para esta data.
-          </p>
-          <strong id="selectedCalendarTotal">R$ 0,00</strong>
-          <button type="button" id="openSelectedDayButton" class="secondary">
-            Ver cobranças deste dia
-          </button>
-        </section>
-      </section>
-    </section>
+        <label>
+          Primeiro vencimento
+          <input id="firstDue" type="date" required>
+        </label>
 
-    <!-- COBRANÇAS DE HOJE -->
-    <section id="todayScreen" class="inner-screen hidden">
-      <button class="back-button" data-back>‹ Voltar</button>
-      <h2>Cobranças de hoje</h2>
-      <p class="hint">Notas com pagamento combinado para hoje.</p>
-      <div id="todayList"></div>
-    </section>
+        <label>
+          Observações
+          <textarea id="notes" rows="2"></textarea>
+        </label>
 
-    <!-- COBRANÇAS DO DIA SELECIONADO -->
-    <section id="dayScreen" class="inner-screen hidden">
-      <button class="back-button" data-back>‹ Voltar</button>
-      <h2 id="selectedDayTitle">Cobranças do dia</h2>
-      <div id="selectedDayList"></div>
-    </section>
-
-    <!-- CLIENTES -->
-    <section id="customersScreen" class="inner-screen hidden">
-      <button class="back-button" data-back>‹ Voltar</button>
-      <h2>Clientes</h2>
-
-      <button id="newCustomerButton">＋ Novo cliente</button>
-
-      <section id="customerFormPanel" class="panel hidden">
-        <h3>Novo cliente</h3>
-        <form id="customerForm">
-          <label>Nome completo
-            <input id="newCustomerName" required>
-          </label>
-
-          <label>Telefone / WhatsApp
-            <input id="newCustomerPhone" inputmode="tel">
-          </label>
-
-          <label>CPF
-            <input id="newCustomerCpf" inputmode="numeric">
-          </label>
-
-          <label>Endereço
-            <input id="newCustomerAddress">
-          </label>
-
-          <label>Rota
-            <select id="newCustomerRoute">
-              <option value="">Sem rota vinculada</option>
-            </select>
-          </label>
-
-          <button type="submit">Salvar cliente</button>
-          <p id="customerFormMsg" class="muted"></p>
-        </form>
-      </section>
-
-      <input id="customerSearch" placeholder="Pesquisar cliente...">
-      <div id="customerList"></div>
-    </section>
-
-    <!-- ADICIONAR REBOTE -->
-    <section id="reboteScreen" class="inner-screen hidden">
-      <button class="back-button" data-back>‹ Voltar</button>
-      <h2>Adicionar rebote</h2>
-
-      <section class="panel">
-        <form id="reboteForm">
-          <label>Pesquisar cliente
-            <input
-              id="reboteCustomerSearch"
-              placeholder="Digite o nome do cliente"
-              autocomplete="off">
-          </label>
-
-          <div id="reboteCustomerResults"></div>
-          <input id="selectedCustomerId" type="hidden">
-
-          <label>Valor da cobrança (R$)
-            <input
-              id="reboteAmount"
-              type="number"
-              min="0.01"
-              step="0.01"
-              required>
-          </label>
-
-          <label>Nova data combinada
-            <input id="reboteDueDate" type="date" required>
-          </label>
-
-          <button type="submit">Salvar rebote</button>
-          <p id="reboteFormMsg" class="muted"></p>
-        </form>
-      </section>
-    </section>
-
-    <!-- ROTAS -->
-    <section id="routesScreen" class="inner-screen hidden">
-      <button class="back-button" data-back>‹ Voltar</button>
-      <h2>Rotas</h2>
-
-      <section class="panel">
-        <h3>Adicionar nova rota</h3>
-
-        <form id="routeForm">
-          <label>Nome da rota
-            <input id="routeName" placeholder="Ex.: Rota Centro" required>
-          </label>
-
-          <button type="submit">Cadastrar rota</button>
-          <p id="routeFormMsg" class="muted"></p>
-        </form>
-      </section>
-
-      <h3>Rotas cadastradas</h3>
-      <div id="routeList"></div>
-    </section>
-
-    <!-- NOTIFICAÇÕES -->
-    <section id="notificationsScreen" class="inner-screen hidden">
-      <button class="back-button" data-back>‹ Voltar</button>
-
-      <div class="page-heading">
-        <h2>Notificações</h2>
-        <p>Controle os lembretes das suas cobranças.</p>
-      </div>
-
-      <section class="panel">
-        <h3>Este iPhone</h3>
         <p class="hint">
-          Ative as notificações para receber avisos neste aparelho.
+          As parcelas vencem no mesmo dia dos meses seguintes. Se o mês não tiver esse dia, será usado o último dia do mês.
         </p>
 
-        <button type="button" id="enablePush" class="secondary">
-          Ativar notificações neste iPhone
-        </button>
-
-        <p id="pushmsg" class="muted" aria-live="polite"></p>
-      </section>
-
-      <section class="notification-card">
-        <h3>Notificações gerais</h3>
-        <p>
-          Controle todos os lembretes deste aplicativo.
-        </p>
-        <button
-          type="button"
-          id="notificationsMasterToggle"
-          class="toggle-button"
-          aria-pressed="false">
-          Desativadas
-        </button>
-      </section>
-
-      <section class="notification-card">
-        <div class="notification-time">07:00</div>
-        <h3>Resumo da manhã</h3>
-        <p>
-          Bom dia! Veja o valor e a quantidade de clientes que você tem para cobrar hoje.
-        </p>
-        <button
-          type="button"
-          id="morningToggle"
-          class="toggle-button"
-          aria-pressed="false">
-          Desativado
-        </button>
-      </section>
-
-      <section class="notification-card">
-        <div class="notification-time">18:00</div>
-        <h3>Lembrete da noite</h3>
-        <p>
-          Boa noite! Confira o valor e a quantidade de clientes que ainda precisam ser cobrados.
-        </p>
-        <button
-          type="button"
-          id="eveningToggle"
-          class="toggle-button"
-          aria-pressed="false">
-          Desativado
-        </button>
-      </section>
-
-      <p class="hint">
-        Os controles de horário serão conectados na próxima etapa.
-      </p>
+        <button type="submit">Salvar venda</button>
+        <p id="formmsg" class="muted"></p>
+      </form>
     </section>
 
+    <section id="list" class="hidden">
+      <input id="filter" placeholder="Buscar cliente...">
+      <div id="clients"></div>
+    </section>
   </section>
 </main>
 
-<footer>SS Variedades · Gestão de recebimentos</footer>
+<footer>
+  SS Variedades · Dados sincronizados na nuvem quando conectado
+</footer>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="/config.js"></script>
 <script src="/app.js"></script>
-
 </body>
 </html>
