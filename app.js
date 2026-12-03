@@ -20,27 +20,100 @@ $('saleForm').onsubmit=async e=>{e.preventDefault();if(!db||!currentUser)return;
 
 // Inscrição Web Push: a permissão só é solicitada após toque explícito do usuário.
 function urlBase64ToUint8Array(base64String){const padding='='.repeat((4-base64String.length%4)%4);const base64=(base64String+padding).replace(/-/g,'+').replace(/_/g,'/');const raw=atob(base64);return Uint8Array.from([...raw].map(c=>c.charCodeAt(0)));}
-async function enablePush(){
-  const button=$('enablePush');
-  if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){msg('pushmsg','Este navegador não oferece suporte a notificações push. Abra o app instalado pela Tela de Início no iPhone.');return;}
-  if(!cfg.VAPID_PUBLIC_KEY){msg('pushmsg','A configuração do servidor de notificações ainda não foi concluída. Não é necessário tentar novamente agora.');return;}
-  if(!db||!currentUser){msg('pushmsg','Entre na sua conta para ativar as notificações.');return;}
-  button.disabled=true;msg('pushmsg','Solicitando permissão...');
-  try{
-    const permission=await Notification.requestPermission();
-    if(permission!=='granted'){msg('pushmsg','Permissão não concedida. Você pode alterar isso nos Ajustes do iPhone.');return;}
-    const registration=await navigator.serviceWorker.ready;
-    let subscription=await registration.pushManager.getSubscription();
-    if(!subscription)subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:urlBase64ToUint8Array(cfg.VAPID_PUBLIC_KEY)});
-    const payload=subscription.toJSON();
-    const {error}=await db.from('push_subscriptions').upsert({user_id:currentUser.id,endpoint:payload.endpoint,subscription:payload},{onConflict:'endpoint'});
-    if(error)throw error;
-    msg('pushmsg','Notificações ativadas neste iPhone.');
-  }catch(error){console.error(error);msg('pushmsg','Não foi possível ativar: '+(error?.message||'erro desconhecido'));}
-  finally{button.disabled=false;}
-}
-$('enablePush').onclick=enablePush;
 
-async function init(){if(!db){showApp(false);msg('authmsg','Antes de usar, configure o Supabase conforme o arquivo LEIA-ME.md.');return}const {data}=await db.auth.getSession();if(data.session){currentUser=data.session.user;showApp(true);await load()}else showApp(false);db.auth.onAuthStateChange((_e,s)=>{if(s){currentUser=s.user;showApp(true);load()}else showApp(false)})}
-if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(console.error);
-init();
+async function enablePush(){
+  const button = $('enablePush');
+
+  if (
+    !('serviceWorker' in navigator) ||
+    !('PushManager' in window) ||
+    !('Notification' in window)
+  ) {
+    msg('pushmsg', 'Este navegador não oferece suporte a notificações push.');
+    return;
+  }
+
+  if (!cfg.VAPID_PUBLIC_KEY) {
+    msg('pushmsg', 'A chave pública VAPID não está configurada.');
+    return;
+  }
+
+  if (!db || !currentUser) {
+    msg('pushmsg', 'Entre na sua conta para ativar as notificações.');
+    return;
+  }
+
+  button.disabled = true;
+  msg('pushmsg', 'Verificando inscrição neste iPhone...');
+
+  try {
+    const permission = await Notification.requestPermission();
+
+    if (permission !== 'granted') {
+      msg('pushmsg', 'Permissão de notificações não concedida.');
+      return;
+    }
+
+    const registration = await navigator.serviceWorker.ready;
+    const applicationKey = urlBase64ToUint8Array(cfg.VAPID_PUBLIC_KEY);
+
+    let subscription = await registration.pushManager.getSubscription();
+
+    if (subscription) {
+      const oldKey = subscription.options.applicationServerKey;
+
+      const sameKey = oldKey &&
+        oldKey.byteLength === applicationKey.byteLength &&
+        new Uint8Array(oldKey).every(
+          (value, index) => value === applicationKey[index]
+        );
+
+      if (!sameKey) {
+        const oldEndpoint = subscription.endpoint;
+
+        await subscription.unsubscribe();
+
+        const { error } = await db
+          .from('push_subscriptions')
+          .delete()
+          .eq('endpoint', oldEndpoint)
+          .eq('user_id', currentUser.id);
+
+        if (error) throw error;
+
+        subscription = null;
+      }
+    }
+
+    if (!subscription) {
+      subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: applicationKey
+      });
+    }
+
+    const payload = subscription.toJSON();
+
+    const { error } = await db
+      .from('push_subscriptions')
+      .upsert({
+        user_id: currentUser.id,
+        endpoint: payload.endpoint,
+        subscription: payload
+      }, {
+        onConflict: 'endpoint'
+      });
+
+    if (error) throw error;
+
+    msg('pushmsg', 'Notificações ativadas neste iPhone.');
+
+  } catch (error) {
+    console.error('Erro ao ativar notificações:', error);
+    msg('pushmsg', 'Não foi possível ativar: ' + (error?.message || 'erro desconhecido'));
+  } finally {
+    button.disabled = false;
+  }
+}
+
+$('enablePush').onclick = enablePush;
