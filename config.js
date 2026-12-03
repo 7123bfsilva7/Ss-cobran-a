@@ -3,5 +3,5 @@
 window.SS_CONFIG = {
   SUPABASE_URL: "https://rseoedgybuixfxtebnjm.supabase.co",
   SUPABASE_ANON_KEY: "sb_publishable_6dAOuXybBLFcLLZ1p8BwTg_lCI7Tws1",
-  VAPID_PUBLIC_KEY: "c57472d469a0b7e34bd69a65815085d73206a6243148a0ac0331335b6727ef7d"
+  VAPID_PUBLIC_KEY: "BPeg4tTzkvDa2-MF35pf0w85w29Wfn-KFbEnqQU9avIovxYj3ZHNuNvNwLnRzZ-BMEu7V1TK7r15FcfPrJVU0js"
 };
