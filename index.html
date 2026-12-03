@@ -38,15 +38,7 @@
 
   <section id="app" class="hidden">
 
-    <section class="panel" id="notificationsPanel">
-      <h2>Notificações</h2>
-      <p class="hint">Ative os avisos neste iPhone para receber lembretes das cobranças.</p>
-      <button type="button" id="enablePush" class="secondary">
-        Ativar notificações neste iPhone
-      </button>
-      <p id="pushmsg" class="muted" aria-live="polite"></p>
-    </section>
-
+    <!-- TELA INICIAL -->
     <section id="homeScreen">
       <div class="page-heading">
         <h2>Visão geral</h2>
@@ -79,29 +71,55 @@
       </div>
 
       <h3 class="section-title">Acessos rápidos</h3>
+
       <div class="quick-access">
-        <button data-screen="customersScreen">
-          <span>♙</span>Clientes
+        <button type="button" data-screen="customersScreen">
+          <span>♙</span>
+          Clientes
         </button>
-        <button data-screen="reboteScreen">
-          <span>＋</span>Adicionar rebote
+
+        <button type="button" data-screen="reboteScreen">
+          <span>＋</span>
+          Adicionar rebote
         </button>
-        <button data-screen="routesScreen">
-          <span>⌖</span>Rotas
+
+        <button type="button" data-screen="routesScreen">
+          <span>⌖</span>
+          Rotas
+        </button>
+
+        <button type="button" data-screen="notificationsScreen">
+          <span>♧</span>
+          Notificações
         </button>
       </div>
 
       <section class="panel calendar-panel">
         <h3>Calendário semanal</h3>
-        <p class="hint">Valores previstos para receber</p>
+        <p class="hint">Toque em um dia para consultar as cobranças</p>
+
         <div id="weekCalendar" class="week-calendar"></div>
+
         <div class="week-total">
           <span>Total previsto na semana</span>
           <strong id="weekTotal">R$ 0,00</strong>
         </div>
+
+        <!-- RESUMO DO DIA SELECIONADO -->
+        <section id="selectedDayPreview" class="selected-day-summary hidden">
+          <h3 id="selectedCalendarDay">Cobranças do dia</h3>
+          <p id="selectedCalendarDetails" class="hint">
+            Consulte as cobranças previstas para esta data.
+          </p>
+          <strong id="selectedCalendarTotal">R$ 0,00</strong>
+          <button type="button" id="openSelectedDayButton" class="secondary">
+            Ver cobranças deste dia
+          </button>
+        </section>
       </section>
     </section>
 
+    <!-- COBRANÇAS DE HOJE -->
     <section id="todayScreen" class="inner-screen hidden">
       <button class="back-button" data-back>‹ Voltar</button>
       <h2>Cobranças de hoje</h2>
@@ -109,12 +127,14 @@
       <div id="todayList"></div>
     </section>
 
+    <!-- COBRANÇAS DO DIA SELECIONADO -->
     <section id="dayScreen" class="inner-screen hidden">
       <button class="back-button" data-back>‹ Voltar</button>
       <h2 id="selectedDayTitle">Cobranças do dia</h2>
       <div id="selectedDayList"></div>
     </section>
 
+    <!-- CLIENTES -->
     <section id="customersScreen" class="inner-screen hidden">
       <button class="back-button" data-back>‹ Voltar</button>
       <h2>Clientes</h2>
@@ -127,20 +147,25 @@
           <label>Nome completo
             <input id="newCustomerName" required>
           </label>
+
           <label>Telefone / WhatsApp
             <input id="newCustomerPhone" inputmode="tel">
           </label>
+
           <label>CPF
             <input id="newCustomerCpf" inputmode="numeric">
           </label>
+
           <label>Endereço
             <input id="newCustomerAddress">
           </label>
+
           <label>Rota
             <select id="newCustomerRoute">
               <option value="">Sem rota vinculada</option>
             </select>
           </label>
+
           <button type="submit">Salvar cliente</button>
           <p id="customerFormMsg" class="muted"></p>
         </form>
@@ -150,19 +175,30 @@
       <div id="customerList"></div>
     </section>
 
+    <!-- ADICIONAR REBOTE -->
     <section id="reboteScreen" class="inner-screen hidden">
       <button class="back-button" data-back>‹ Voltar</button>
       <h2>Adicionar rebote</h2>
+
       <section class="panel">
         <form id="reboteForm">
           <label>Pesquisar cliente
-            <input id="reboteCustomerSearch" placeholder="Digite o nome do cliente" autocomplete="off">
+            <input
+              id="reboteCustomerSearch"
+              placeholder="Digite o nome do cliente"
+              autocomplete="off">
           </label>
+
           <div id="reboteCustomerResults"></div>
           <input id="selectedCustomerId" type="hidden">
 
           <label>Valor da cobrança (R$)
-            <input id="reboteAmount" type="number" min="0.01" step="0.01" required>
+            <input
+              id="reboteAmount"
+              type="number"
+              min="0.01"
+              step="0.01"
+              required>
           </label>
 
           <label>Nova data combinada
@@ -175,16 +211,19 @@
       </section>
     </section>
 
+    <!-- ROTAS -->
     <section id="routesScreen" class="inner-screen hidden">
       <button class="back-button" data-back>‹ Voltar</button>
       <h2>Rotas</h2>
 
       <section class="panel">
         <h3>Adicionar nova rota</h3>
+
         <form id="routeForm">
           <label>Nome da rota
             <input id="routeName" placeholder="Ex.: Rota Centro" required>
           </label>
+
           <button type="submit">Cadastrar rota</button>
           <p id="routeFormMsg" class="muted"></p>
         </form>
@@ -192,6 +231,77 @@
 
       <h3>Rotas cadastradas</h3>
       <div id="routeList"></div>
+    </section>
+
+    <!-- NOTIFICAÇÕES -->
+    <section id="notificationsScreen" class="inner-screen hidden">
+      <button class="back-button" data-back>‹ Voltar</button>
+
+      <div class="page-heading">
+        <h2>Notificações</h2>
+        <p>Controle os lembretes das suas cobranças.</p>
+      </div>
+
+      <section class="panel">
+        <h3>Este iPhone</h3>
+        <p class="hint">
+          Ative as notificações para receber avisos neste aparelho.
+        </p>
+
+        <button type="button" id="enablePush" class="secondary">
+          Ativar notificações neste iPhone
+        </button>
+
+        <p id="pushmsg" class="muted" aria-live="polite"></p>
+      </section>
+
+      <section class="notification-card">
+        <h3>Notificações gerais</h3>
+        <p>
+          Controle todos os lembretes deste aplicativo.
+        </p>
+        <button
+          type="button"
+          id="notificationsMasterToggle"
+          class="toggle-button"
+          aria-pressed="false">
+          Desativadas
+        </button>
+      </section>
+
+      <section class="notification-card">
+        <div class="notification-time">07:00</div>
+        <h3>Resumo da manhã</h3>
+        <p>
+          Bom dia! Veja o valor e a quantidade de clientes que você tem para cobrar hoje.
+        </p>
+        <button
+          type="button"
+          id="morningToggle"
+          class="toggle-button"
+          aria-pressed="false">
+          Desativado
+        </button>
+      </section>
+
+      <section class="notification-card">
+        <div class="notification-time">18:00</div>
+        <h3>Lembrete da noite</h3>
+        <p>
+          Boa noite! Confira o valor e a quantidade de clientes que ainda precisam ser cobrados.
+        </p>
+        <button
+          type="button"
+          id="eveningToggle"
+          class="toggle-button"
+          aria-pressed="false">
+          Desativado
+        </button>
+      </section>
+
+      <p class="hint">
+        Os controles de horário serão conectados na próxima etapa.
+      </p>
     </section>
 
   </section>
