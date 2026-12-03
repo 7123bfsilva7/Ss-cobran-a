@@ -17,6 +17,30 @@ function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&l
 $('filter').oninput=render;
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));$('new').classList.toggle('hidden',b.dataset.tab!=='new');$('list').classList.toggle('hidden',b.dataset.tab!=='list')});
 $('saleForm').onsubmit=async e=>{e.preventDefault();if(!db||!currentUser)return;const amount=Number($('amount').value),count=Number($('parts').value),first=$('firstDue').value;if(!Number.isFinite(amount)||amount<=0||count<1||count>60)return;msg('formmsg','Salvando...');const {data:customer,error:ce}=await db.from('customers').insert({user_id:currentUser.id,name:$('customer').value.trim(),phone:$('phone').value.trim(),notes:$('notes').value.trim()}).select().single();if(ce){msg('formmsg',ce.message);return}const {data:sale,error:se}=await db.from('sales').insert({user_id:currentUser.id,customer_id:customer.id,total_amount:amount,installment_count:count}).select().single();if(se){msg('formmsg',se.message);return}let vals=Array.from({length:count},(_,i)=>Math.round(amount/count*100)/100);vals[count-1]=Math.round((vals[count-1]+amount-vals.reduce((a,b)=>a+b,0))*100)/100;const rows=vals.map((v,i)=>({user_id:currentUser.id,sale_id:sale.id,installment_number:i+1,installment_count:count,amount:v,due_date:monthDate(first,i),status:'pending'}));const {error:ie}=await db.from('installments').insert(rows);if(ie){msg('formmsg','Venda criada, mas houve erro nas parcelas: '+ie.message);return}$('saleForm').reset();$('parts').value=1;msg('formmsg','Venda cadastrada com sucesso!');await load();document.querySelector('[data-tab="list"]').click()};
+
+// Inscrição Web Push: a permissão só é solicitada após toque explícito do usuário.
+function urlBase64ToUint8Array(base64String){const padding='='.repeat((4-base64String.length%4)%4);const base64=(base64String+padding).replace(/-/g,'+').replace(/_/g,'/');const raw=atob(base64);return Uint8Array.from([...raw].map(c=>c.charCodeAt(0)));}
+async function enablePush(){
+  const button=$('enablePush');
+  if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){msg('pushmsg','Este navegador não oferece suporte a notificações push. Abra o app instalado pela Tela de Início no iPhone.');return;}
+  if(!cfg.VAPID_PUBLIC_KEY){msg('pushmsg','A configuração do servidor de notificações ainda não foi concluída. Não é necessário tentar novamente agora.');return;}
+  if(!db||!currentUser){msg('pushmsg','Entre na sua conta para ativar as notificações.');return;}
+  button.disabled=true;msg('pushmsg','Solicitando permissão...');
+  try{
+    const permission=await Notification.requestPermission();
+    if(permission!=='granted'){msg('pushmsg','Permissão não concedida. Você pode alterar isso nos Ajustes do iPhone.');return;}
+    const registration=await navigator.serviceWorker.ready;
+    let subscription=await registration.pushManager.getSubscription();
+    if(!subscription)subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:urlBase64ToUint8Array(cfg.VAPID_PUBLIC_KEY)});
+    const payload=subscription.toJSON();
+    const {error}=await db.from('push_subscriptions').upsert({user_id:currentUser.id,endpoint:payload.endpoint,subscription:payload},{onConflict:'endpoint'});
+    if(error)throw error;
+    msg('pushmsg','Notificações ativadas neste iPhone.');
+  }catch(error){console.error(error);msg('pushmsg','Não foi possível ativar: '+(error?.message||'erro desconhecido'));}
+  finally{button.disabled=false;}
+}
+$('enablePush').onclick=enablePush;
+
 async function init(){if(!db){showApp(false);msg('authmsg','Antes de usar, configure o Supabase conforme o arquivo LEIA-ME.md.');return}const {data}=await db.auth.getSession();if(data.session){currentUser=data.session.user;showApp(true);await load()}else showApp(false);db.auth.onAuthStateChange((_e,s)=>{if(s){currentUser=s.user;showApp(true);load()}else showApp(false)})}
 if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(console.error);
 init();
