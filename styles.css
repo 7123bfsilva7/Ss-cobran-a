@@ -534,3 +534,148 @@ footer {
     font-size: 8px;
   }
 }
+
+/* ===== AJUSTES VISUAIS SS COBRANÇAS ===== */
+
+/* Cabeçalho e área segura do iPhone */
+body {
+  padding-top: env(safe-area-inset-top);
+}
+
+header {
+  min-height: 76px;
+  padding: 14px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  box-sizing: border-box;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.brand h1 {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.brand small {
+  display: block;
+  margin-top: 4px;
+}
+
+#logout {
+  flex-shrink: 0;
+  min-width: 64px;
+  padding: 10px 14px;
+}
+
+/* Acessos rápidos */
+.quick-access {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.quick-access button {
+  min-width: 0;
+  min-height: 112px;
+  padding: 16px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  text-align: center;
+  line-height: 1.25;
+}
+
+.quick-access button span {
+  width: 42px;
+  height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 14px;
+  background: rgba(201, 161, 62, 0.13);
+  color: #d6ad4e;
+  font-size: 25px;
+  line-height: 1;
+}
+
+/* Calendário semanal */
+.week-calendar {
+  display: flex;
+  gap: 9px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 8px 2px 14px;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+
+.calendar-day {
+  flex: 0 0 82px;
+  min-width: 82px;
+  min-height: 104px;
+  padding: 10px 5px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  text-align: center;
+  box-sizing: border-box;
+}
+
+.calendar-day small {
+  font-size: 12px;
+}
+
+.calendar-day strong {
+  font-size: 19px;
+}
+
+.calendar-day span {
+  display: block;
+  max-width: 100%;
+  font-size: 11px;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: visible;
+}
+
+.week-total {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.week-total strong {
+  white-space: nowrap;
+  font-size: 17px;
+}
+
+/* Evitar que elementos ultrapassem a tela */
+.panel,
+.stats,
+.quick-access,
+.inner-screen {
+  min-width: 0;
+}
+
+button,
+input,
+select {
+  max-width: 100%;
+  box-sizing: border-box;
+}
