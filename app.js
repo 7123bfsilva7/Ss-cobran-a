@@ -28,13 +28,35 @@ const brl = value =>
     currency: "BRL"
   });
 
+const compactBRL = value => {
+  const amount = Number(value || 0);
+
+  if (amount === 0) return "—";
+
+  if (amount >= 1000000) {
+    return `R$ ${(amount / 1000000).toLocaleString("pt-BR", {
+      maximumFractionDigits: 1
+    })} mi`;
+  }
+
+  if (amount >= 1000) {
+    return `R$ ${(amount / 1000).toLocaleString("pt-BR", {
+      maximumFractionDigits: 1
+    })} mil`;
+  }
+
+  return `R$ ${Math.round(amount).toLocaleString("pt-BR")}`;
+};
+
 const todayISO = () => {
   const d = new Date();
+
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 
 const dateBR = value => {
   if (!value) return "";
+
   const [y, m, d] = value.split("-");
   return `${d}/${m}/${y}`;
 };
@@ -62,6 +84,10 @@ function showApp(on) {
   $("logout").classList.toggle("hidden", !on);
 }
 
+/* =========================
+   DADOS DAS COBRANÇAS
+========================= */
+
 function allInstallments() {
   return records.flatMap(customer =>
     (customer.sales || []).flatMap(sale =>
@@ -87,8 +113,23 @@ function pendingRebotes() {
 
 function whatsappLink(phone) {
   const number = cleanPhone(phone);
+
   if (!number) return "";
+
   return `https://wa.me/55${number}`;
+}
+
+function installmentsForDay(date) {
+  return pendingRebotes().filter(
+    item => item.due_date === date
+  );
+}
+
+function totalForDay(items) {
+  return items.reduce(
+    (sum, item) => sum + Number(item.amount || 0),
+    0
+  );
 }
 
 /* =========================
@@ -124,7 +165,9 @@ async function auth(action) {
   }
 
   currentUser = result.data.user;
+
   showApp(true);
+
   await load();
   await checkPushStatus();
 }
@@ -138,6 +181,7 @@ $("logout").onclick = async () => {
   currentUser = null;
   records = [];
   routes = [];
+  selectedDayISO = null;
 
   showApp(false);
   pushButtonState(false);
@@ -176,6 +220,7 @@ async function load() {
   routes = routesResult.data || [];
 
   renderAll();
+
   msg("authmsg", "");
 }
 
@@ -199,12 +244,16 @@ function openScreen(id) {
   });
 
   const target = $(id);
+
   if (!target) return;
 
   target.classList.remove("hidden");
   currentScreen = id;
 
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  window.scrollTo({
+    top: 0,
+    behavior: "smooth"
+  });
 }
 
 document.querySelectorAll("[data-screen]").forEach(button => {
@@ -227,31 +276,40 @@ $("todayButton").onclick = () => {
 function renderHome() {
   const all = rebotes();
   const pending = pendingRebotes();
-  const received = all.filter(item => item.status === "paid");
-  const overdue = pending.filter(item => item.due_date < todayISO());
 
-  const today = pending.filter(item => item.due_date === todayISO());
-
-  $("todayTotal").textContent = brl(
-    today.reduce((sum, item) => sum + Number(item.amount), 0)
+  const received = all.filter(
+    item => item.status === "paid"
   );
+
+  const overdue = pending.filter(
+    item => item.due_date < todayISO()
+  );
+
+  const today = pending.filter(
+    item => item.due_date === todayISO()
+  );
+
+  $("todayTotal").textContent = brl(totalForDay(today));
 
   $("todayDetails").textContent =
     `${today.length} cobranças · ${new Set(today.map(x => x.customerId)).size} clientes`;
 
   $("reboteCount").textContent = all.length;
+
   $("reboteTotal").textContent = brl(
-    all.reduce((sum, item) => sum + Number(item.amount), 0)
+    totalForDay(all)
   );
 
   $("receivedCount").textContent = received.length;
+
   $("receivedTotal").textContent = brl(
-    received.reduce((sum, item) => sum + Number(item.amount), 0)
+    totalForDay(received)
   );
 
   $("overdueCount").textContent = overdue.length;
+
   $("overdueTotal").textContent = brl(
-    overdue.reduce((sum, item) => sum + Number(item.amount), 0)
+    totalForDay(overdue)
   );
 
   renderCalendar();
@@ -262,8 +320,7 @@ function renderHome() {
 ========================= */
 
 function renderTodayList() {
-  const items = pendingRebotes()
-    .filter(item => item.due_date === todayISO());
+  const items = installmentsForDay(todayISO());
 
   renderChargeList("todayList", items);
 }
@@ -275,61 +332,134 @@ function renderTodayList() {
 function renderCalendar() {
   const today = new Date();
   const sunday = new Date(today);
+
   sunday.setDate(today.getDate() - today.getDay());
+  sunday.setHours(0, 0, 0, 0);
 
   const items = pendingRebotes();
   const days = [];
 
   let weekTotal = 0;
 
+  const dayNames = [
+    "Dom",
+    "Seg",
+    "Ter",
+    "Qua",
+    "Qui",
+    "Sex",
+    "Sáb"
+  ];
+
   for (let i = 0; i < 7; i++) {
     const date = new Date(sunday);
+
     date.setDate(sunday.getDate() + i);
 
     const iso =
       `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 
-    const amount = items
-      .filter(item => item.due_date === iso)
-      .reduce((sum, item) => sum + Number(item.amount), 0);
+    const dayItems = items.filter(
+      item => item.due_date === iso
+    );
+
+    const amount = totalForDay(dayItems);
 
     weekTotal += amount;
 
     days.push({
       iso,
-      day: ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"][i],
+      day: dayNames[i],
       number: date.getDate(),
-      amount
+      amount,
+      count: dayItems.length,
+      hasPayments: dayItems.length > 0
     });
   }
 
   $("weekCalendar").innerHTML = days.map(day => `
-    <button class="calendar-day ${day.iso === todayISO() ? "today" : ""}"
-      data-date="${day.iso}">
+    <button
+      type="button"
+      class="calendar-day
+        ${day.iso === todayISO() ? "today" : ""}
+        ${day.iso === selectedDayISO ? "selected" : ""}
+        ${day.hasPayments ? "has-payments" : ""}"
+      data-date="${day.iso}"
+      aria-label="${day.day}, ${day.number} de ${dateBR(day.iso)}, ${day.count} cobranças, ${brl(day.amount)}">
+
       <small>${day.day}</small>
       <strong>${day.number}</strong>
-      <span>${brl(day.amount)}</span>
+
+      ${day.hasPayments
+        ? '<span class="calendar-dot"></span>'
+        : '<span class="calendar-dot-placeholder"></span>'
+      }
+
+      <span>${compactBRL(day.amount)}</span>
     </button>
   `).join("");
 
   $("weekTotal").textContent = brl(weekTotal);
 
-  document.querySelectorAll("#weekCalendar [data-date]").forEach(button => {
+  document.querySelectorAll(
+    "#weekCalendar [data-date]"
+  ).forEach(button => {
     button.onclick = () => {
       selectedDayISO = button.dataset.date;
 
-      const dayItems = pendingRebotes().filter(
-        item => item.due_date === selectedDayISO
-      );
-
-      $("selectedDayTitle").textContent =
-        `Cobranças de ${dateBR(selectedDayISO)}`;
-
-      renderChargeList("selectedDayList", dayItems);
-      openScreen("dayScreen");
+      renderCalendar();
+      renderSelectedDayPreview();
     };
   });
+
+  if (selectedDayISO) {
+    renderSelectedDayPreview();
+  }
 }
+
+/* =========================
+   RESUMO DO DIA SELECIONADO
+========================= */
+
+function renderSelectedDayPreview() {
+  const preview = $("selectedDayPreview");
+
+  if (!preview || !selectedDayISO) {
+    preview?.classList.add("hidden");
+    return;
+  }
+
+  const items = installmentsForDay(selectedDayISO);
+
+  const total = totalForDay(items);
+
+  const customerCount = new Set(
+    items.map(item => item.customerId)
+  ).size;
+
+  $("selectedCalendarDay").textContent =
+    `Cobranças de ${dateBR(selectedDayISO)}`;
+
+  $("selectedCalendarDetails").textContent =
+    `${items.length} cobranças · ${customerCount} clientes`;
+
+  $("selectedCalendarTotal").textContent = brl(total);
+
+  preview.classList.remove("hidden");
+}
+
+$("openSelectedDayButton").onclick = () => {
+  if (!selectedDayISO) return;
+
+  const items = installmentsForDay(selectedDayISO);
+
+  $("selectedDayTitle").textContent =
+    `Cobranças de ${dateBR(selectedDayISO)}`;
+
+  renderChargeList("selectedDayList", items);
+
+  openScreen("dayScreen");
+};
 
 /* =========================
    LISTA DE COBRANÇAS
@@ -338,14 +468,19 @@ function renderCalendar() {
 function renderChargeList(containerId, items) {
   const container = $(containerId);
 
+  if (!container) return;
+
   if (!items.length) {
     container.innerHTML =
-      '<p class="muted">Nenhuma cobrança encontrada para esta data.</p>';
+      '<p class="muted">Nenhuma cobrança pendente encontrada para esta data.</p>';
     return;
   }
 
   container.innerHTML = items.map(item => {
-    const route = routes.find(r => r.id === item.routeId);
+    const route = routes.find(
+      r => r.id === item.routeId
+    );
+
     const link = whatsappLink(item.phone);
 
     return `
@@ -356,6 +491,7 @@ function renderChargeList(containerId, items) {
             <p>${brl(item.amount)}</p>
             <small>${esc(route?.name || "Sem rota")}</small>
           </div>
+
           ${link ? `
             <a class="whatsapp-button"
               href="${link}"
@@ -363,7 +499,10 @@ function renderChargeList(containerId, items) {
               rel="noopener">WhatsApp</a>
           ` : ""}
         </div>
-        <button data-received="${item.id}" class="secondary">
+
+        <button
+          data-received="${item.id}"
+          class="secondary">
           Marcar como recebido
         </button>
       </article>
@@ -400,8 +539,12 @@ async function updateInstallment(id) {
   if (currentScreen === "dayScreen" && selectedDayISO) {
     renderChargeList(
       "selectedDayList",
-      pendingRebotes().filter(item => item.due_date === selectedDayISO)
+      installmentsForDay(selectedDayISO)
     );
+  }
+
+  if (selectedDayISO) {
+    renderSelectedDayPreview();
   }
 }
 
@@ -450,6 +593,7 @@ $("customerForm").onsubmit = async event => {
 
   $("customerForm").reset();
   $("customerFormPanel").classList.add("hidden");
+
   msg("customerFormMsg", "Cliente cadastrado!");
 
   await load();
@@ -472,13 +616,21 @@ function renderCustomers() {
     return `
       <article class="client">
         <h3>${esc(customer.name)}</h3>
+
         <small>${esc(customer.phone || "Telefone não informado")}</small>
-        <p><small>CPF: ${esc(customer.cpf || "Não informado")}</small></p>
-        <p><small>Endereço: ${esc(customer.address || "Não informado")}</small></p>
+
+        <p>
+          <small>CPF: ${esc(customer.cpf || "Não informado")}</small>
+        </p>
+
+        <p>
+          <small>Endereço: ${esc(customer.address || "Não informado")}</small>
+        </p>
 
         <label>Rota
           <select data-customer-route="${customer.id}">
             <option value="">Sem rota</option>
+
             ${routes.map(r => `
               <option value="${r.id}" ${r.id === customer.route_id ? "selected" : ""}>
                 ${esc(r.name)}
@@ -495,6 +647,7 @@ function renderCustomers() {
               <b>${brl(item.amount)}</b><br>
               <small>${dateBR(item.due_date)}</small>
             </div>
+
             <span class="pill ${item.status === "paid" ? "paid" : "pending"}">
               ${item.status === "paid" ? "Recebido" : "Pendente"}
             </span>
@@ -541,7 +694,8 @@ function renderCustomerResults() {
   ).slice(0, 10);
 
   $("reboteCustomerResults").innerHTML = filtered.map(customer => `
-    <button type="button" class="customer-result"
+    <button type="button"
+      class="customer-result"
       data-select-customer="${customer.id}">
       ${esc(customer.name)}
       <small>${esc(customer.phone || "Sem telefone")}</small>
@@ -558,7 +712,9 @@ function renderCustomerResults() {
       $("reboteCustomerSearch").value = selectedCustomer.name;
 
       $("reboteCustomerResults").innerHTML = `
-        <p class="muted">Cliente selecionado: ${esc(selectedCustomer.name)}</p>
+        <p class="muted">
+          Cliente selecionado: ${esc(selectedCustomer.name)}
+        </p>
       `;
     };
   });
@@ -642,6 +798,7 @@ $("routeForm").onsubmit = async event => {
   event.preventDefault();
 
   const name = $("routeName").value.trim();
+
   if (!name) return;
 
   msg("routeFormMsg", "Salvando rota...");
@@ -659,6 +816,7 @@ $("routeForm").onsubmit = async event => {
   }
 
   $("routeForm").reset();
+
   msg("routeFormMsg", "Rota cadastrada!");
 
   await load();
@@ -730,6 +888,7 @@ async function checkPushStatus() {
 
   try {
     const registration = await navigator.serviceWorker.ready;
+
     const subscription =
       await registration.pushManager.getSubscription();
 
@@ -784,6 +943,7 @@ async function enablePush() {
   }
 
   button.disabled = true;
+
   msg("pushmsg", "Solicitando permissão...");
 
   try {
@@ -827,6 +987,7 @@ async function enablePush() {
     if (error) throw error;
 
     msg("pushmsg", "Notificações ativadas neste iPhone.");
+
     pushButtonState(true);
 
   } catch (error) {
@@ -846,16 +1007,40 @@ async function enablePush() {
 $("enablePush").onclick = enablePush;
 
 /* =========================
+   CONTROLES DE HORÁRIO
+========================= */
+
+// Os controles visuais serão conectados ao banco e à
+// Edge Function na próxima etapa. Não ativar como se
+// já estivessem controlando os envios reais.
+
+[
+  "notificationsMasterToggle",
+  "morningToggle",
+  "eveningToggle"
+].forEach(id => {
+  const button = $(id);
+
+  if (!button) return;
+
+  button.disabled = true;
+  button.textContent = "Configuração na próxima etapa";
+  button.setAttribute("aria-disabled", "true");
+});
+
+/* =========================
    INICIALIZAÇÃO
 ========================= */
 
 async function init() {
   if (!db) {
     showApp(false);
+
     msg(
       "authmsg",
       "Antes de usar, configure o Supabase no arquivo config.js."
     );
+
     return;
   }
 
@@ -868,6 +1053,7 @@ async function init() {
 
   if (data.session) {
     currentUser = data.session.user;
+
     showApp(true);
 
     await load();
@@ -881,6 +1067,7 @@ async function init() {
   db.auth.onAuthStateChange((_event, session) => {
     if (session) {
       currentUser = session.user;
+
       showApp(true);
 
       load().then(() => checkPushStatus());
@@ -889,6 +1076,7 @@ async function init() {
       currentUser = null;
       records = [];
       routes = [];
+      selectedDayISO = null;
 
       showApp(false);
       pushButtonState(false);
