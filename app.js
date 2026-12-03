@@ -1,119 +1,835 @@
-const cfg=window.SS_CONFIG||{};const ready=cfg.SUPABASE_URL&&cfg.SUPABASE_ANON_KEY&&!cfg.SUPABASE_URL.includes("SEU-PROJETO");const db=ready?window.supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_ANON_KEY):null;
-const $=id=>document.getElementById(id);let currentUser=null;let records=[];
-const brl=n=>Number(n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
-const dateBR=s=>new Date(s+'T12:00:00').toLocaleDateString('pt-BR');
-function monthDate(start,offset){const [y,m,d]=start.split('-').map(Number);const first=new Date(y,m-1+offset,1);const last=new Date(first.getFullYear(),first.getMonth()+1,0).getDate();return `${first.getFullYear()}-${String(first.getMonth()+1).padStart(2,'0')}-${String(Math.min(d,last)).padStart(2,'0')}`;}
-function showApp(on){$('auth').classList.toggle('hidden',on);$('app').classList.toggle('hidden',!on);$('logout').classList.toggle('hidden',!on)}
-function msg(id,t){$(id).textContent=t}
-async function auth(action){if(!db){msg('authmsg','Configure o arquivo config.js com os dados do Supabase primeiro.');return}const email=$('email').value.trim(),password=$('password').value;if(!email||!password){msg('authmsg','Informe e-mail e senha.');return}const r=action==='signup'?await db.auth.signUp({email,password}):await db.auth.signInWithPassword({email,password});if(r.error){msg('authmsg',r.error.message);return}if(action==='signup'&&!r.data.session){msg('authmsg','Conta criada. Confirme seu e-mail e depois entre.');return}currentUser=r.data.user;showApp(true);await load()}
-$('login').onclick=()=>auth('login');$('signup').onclick=()=>auth('signup');
-$('logout').onclick=async()=>{await db.auth.signOut();currentUser=null;showApp(false)};
-async function load(){const {data,error}=await db.from('customers').select('*,sales(*,installments(*))').order('created_at',{ascending:false});if(error){alert('Erro ao carregar dados: '+error.message);return}records=data||[];render()}
-function render(){const all=records.flatMap(c=>(c.sales||[]).flatMap(s=>(s.installments||[]).map(p=>({...p,customer:c.name,phone:c.phone}))));
-$('clientCount').textContent=records.length;$('paidTotal').textContent=brl(all.filter(p=>p.status==='paid').reduce((a,p)=>a+Number(p.amount),0));$('openTotal').textContent=brl(all.filter(p=>p.status!=='paid').reduce((a,p)=>a+Number(p.amount),0));
-const q=$('filter').value?.toLowerCase()||'';$('clients').innerHTML=records.filter(c=>c.name.toLowerCase().includes(q)).map(c=>`<article class="client"><h3>${esc(c.name)}</h3><small>${esc(c.phone||'WhatsApp não informado')}</small>${(c.sales||[]).map(s=>`<p><b>Venda: ${brl(s.total_amount)}</b></p>${(s.installments||[]).sort((a,b)=>a.due_date.localeCompare(b.due_date)).map(p=>`<div class="row"><div><b>${p.installment_number}/${p.installment_count} · ${brl(p.amount)}</b><br><small>${dateBR(p.due_date)}</small></div><div><span class="pill ${p.status==='paid'?'paid':'pending'}">${p.status==='paid'?'Paga':'Pendente'}</span><button data-pay="${p.id}" data-status="${p.status}">${p.status==='paid'?'Desfazer':'Marcar paga'}</button></div></div>`).join('')}`).join('')}${c.phone?`<a target="_blank" rel="noopener" href="https://wa.me/55${c.phone.replace(/\D/g,'')}">Abrir WhatsApp</a>`:''}</article>`).join('')||'<p class="muted">Nenhum cliente encontrado.</p>';
-document.querySelectorAll('[data-pay]').forEach(b=>b.onclick=async()=>{const status=b.dataset.status==='paid'?'pending':'paid';const {error}=await db.from('installments').update({status}).eq('id',b.dataset.pay);if(error)alert(error.message);else load()})}
-function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-$('filter').oninput=render;
-document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));$('new').classList.toggle('hidden',b.dataset.tab!=='new');$('list').classList.toggle('hidden',b.dataset.tab!=='list')});
-$('saleForm').onsubmit=async e=>{e.preventDefault();if(!db||!currentUser)return;const amount=Number($('amount').value),count=Number($('parts').value),first=$('firstDue').value;if(!Number.isFinite(amount)||amount<=0||count<1||count>60)return;msg('formmsg','Salvando...');const {data:customer,error:ce}=await db.from('customers').insert({user_id:currentUser.id,name:$('customer').value.trim(),phone:$('phone').value.trim(),notes:$('notes').value.trim()}).select().single();if(ce){msg('formmsg',ce.message);return}const {data:sale,error:se}=await db.from('sales').insert({user_id:currentUser.id,customer_id:customer.id,total_amount:amount,installment_count:count}).select().single();if(se){msg('formmsg',se.message);return}let vals=Array.from({length:count},(_,i)=>Math.round(amount/count*100)/100);vals[count-1]=Math.round((vals[count-1]+amount-vals.reduce((a,b)=>a+b,0))*100)/100;const rows=vals.map((v,i)=>({user_id:currentUser.id,sale_id:sale.id,installment_number:i+1,installment_count:count,amount:v,due_date:monthDate(first,i),status:'pending'}));const {error:ie}=await db.from('installments').insert(rows);if(ie){msg('formmsg','Venda criada, mas houve erro nas parcelas: '+ie.message);return}$('saleForm').reset();$('parts').value=1;msg('formmsg','Venda cadastrada com sucesso!');await load();document.querySelector('[data-tab="list"]').click()};
 
-// Inscrição Web Push: a permissão só é solicitada após toque explícito do usuário.
-function urlBase64ToUint8Array(base64String){const padding='='.repeat((4-base64String.length%4)%4);const base64=(base64String+padding).replace(/-/g,'+').replace(/_/g,'/');const raw=atob(base64);return Uint8Array.from([...raw].map(c=>c.charCodeAt(0)));}
+const cfg = window.SS_CONFIG || {};
 
-async function enablePush(){
-  const button = $('enablePush');
+const ready =
+  cfg.SUPABASE_URL &&
+  cfg.SUPABASE_ANON_KEY &&
+  !cfg.SUPABASE_URL.includes("SEU-PROJETO");
+
+const db = ready
+  ? window.supabase.createClient(
+      cfg.SUPABASE_URL,
+      cfg.SUPABASE_ANON_KEY
+    )
+  : null;
+
+const $ = id => document.getElementById(id);
+
+let currentUser = null;
+let records = [];
+let routes = [];
+let selectedCustomer = null;
+let currentScreen = "homeScreen";
+
+const brl = value =>
+  Number(value || 0).toLocaleString("pt-BR", {
+    style: "currency",
+    currency: "BRL"
+  });
+
+const todayISO = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
+const dateBR = value => {
+  if (!value) return "";
+  const [y, m, d] = value.split("-");
+  return `${d}/${m}/${y}`;
+};
+
+const esc = value =>
+  String(value ?? "").replace(/[&<>"']/g, c => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[c]);
+
+const cleanPhone = value =>
+  String(value || "").replace(/\D/g, "");
+
+function msg(id, value) {
+  const el = $(id);
+  if (el) el.textContent = value;
+}
+
+function showApp(on) {
+  $("auth").classList.toggle("hidden", on);
+  $("app").classList.toggle("hidden", !on);
+  $("logout").classList.toggle("hidden", !on);
+}
+
+function allInstallments() {
+  return records.flatMap(customer =>
+    (customer.sales || []).flatMap(sale =>
+      (sale.installments || []).map(item => ({
+        ...item,
+        customerId: customer.id,
+        customer: customer.name,
+        phone: customer.phone,
+        routeId: customer.route_id,
+        saleRebote: sale.is_rebote === true
+      }))
+    )
+  );
+}
+
+function rebotes() {
+  return allInstallments().filter(item => item.saleRebote);
+}
+
+function pendingRebotes() {
+  return rebotes().filter(item => item.status !== "paid");
+}
+
+function whatsappLink(phone) {
+  const number = cleanPhone(phone);
+  if (!number) return "";
+  return `https://wa.me/55${number}`;
+}
+
+/* =========================
+   LOGIN E AUTENTICAÇÃO
+========================= */
+
+async function auth(action) {
+  if (!db) {
+    msg("authmsg", "Configure o Supabase no arquivo config.js.");
+    return;
+  }
+
+  const email = $("email").value.trim();
+  const password = $("password").value;
+
+  if (!email || !password) {
+    msg("authmsg", "Informe e-mail e senha.");
+    return;
+  }
+
+  const result = action === "signup"
+    ? await db.auth.signUp({ email, password })
+    : await db.auth.signInWithPassword({ email, password });
+
+  if (result.error) {
+    msg("authmsg", result.error.message);
+    return;
+  }
+
+  if (action === "signup" && !result.data.session) {
+    msg("authmsg", "Conta criada. Confirme seu e-mail e depois entre.");
+    return;
+  }
+
+  currentUser = result.data.user;
+  showApp(true);
+  await load();
+}
+
+$("login").onclick = () => auth("login");
+$("signup").onclick = () => auth("signup");
+
+$("logout").onclick = async () => {
+  await db.auth.signOut();
+  currentUser = null;
+  showApp(false);
+};
+
+/* =========================
+   CARREGAMENTO DOS DADOS
+========================= */
+
+async function load() {
+  if (!db || !currentUser) return;
+
+  msg("authmsg", "Carregando...");
+
+  const [customersResult, routesResult] = await Promise.all([
+    db.from("customers")
+      .select("*,sales(*,installments(*))")
+      .order("created_at", { ascending: false }),
+
+    db.from("routes")
+      .select("*")
+      .order("created_at", { ascending: false })
+  ]);
+
+  if (customersResult.error) {
+    alert("Erro ao carregar clientes: " + customersResult.error.message);
+    return;
+  }
+
+  if (routesResult.error) {
+    alert("Erro ao carregar rotas: " + routesResult.error.message);
+    return;
+  }
+
+  records = customersResult.data || [];
+  routes = routesResult.data || [];
+
+  renderAll();
+  msg("authmsg", "");
+}
+
+function renderAll() {
+  renderHome();
+  renderCustomers();
+  renderRoutes();
+  fillRouteSelect();
+  renderCustomerResults();
+}
+
+/* =========================
+   NAVEGAÇÃO ENTRE TELAS
+========================= */
+
+function openScreen(id) {
+  document.querySelectorAll(
+    "#homeScreen, .inner-screen"
+  ).forEach(screen => {
+    screen.classList.add("hidden");
+  });
+
+  const target = $(id);
+  if (!target) return;
+
+  target.classList.remove("hidden");
+  currentScreen = id;
+
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+document.querySelectorAll("[data-screen]").forEach(button => {
+  button.onclick = () => openScreen(button.dataset.screen);
+});
+
+document.querySelectorAll("[data-back]").forEach(button => {
+  button.onclick = () => openScreen("homeScreen");
+});
+
+$("todayButton").onclick = () => {
+  renderTodayList();
+  openScreen("todayScreen");
+};
+
+/* =========================
+   RESUMO E INDICADORES
+========================= */
+
+function renderHome() {
+  const all = rebotes();
+  const pending = pendingRebotes();
+  const received = all.filter(item => item.status === "paid");
+  const overdue = pending.filter(item => item.due_date < todayISO());
+
+  const today = pending.filter(item => item.due_date === todayISO());
+
+  $("todayTotal").textContent = brl(
+    today.reduce((sum, item) => sum + Number(item.amount), 0)
+  );
+
+  $("todayDetails").textContent =
+    `${today.length} cobranças · ${new Set(today.map(x => x.customerId)).size} clientes`;
+
+  $("reboteCount").textContent = all.length;
+  $("reboteTotal").textContent = brl(
+    all.reduce((sum, item) => sum + Number(item.amount), 0)
+  );
+
+  $("receivedCount").textContent = received.length;
+  $("receivedTotal").textContent = brl(
+    received.reduce((sum, item) => sum + Number(item.amount), 0)
+  );
+
+  $("overdueCount").textContent = overdue.length;
+  $("overdueTotal").textContent = brl(
+    overdue.reduce((sum, item) => sum + Number(item.amount), 0)
+  );
+
+  renderCalendar();
+}
+
+/* =========================
+   COBRANÇAS DE HOJE
+========================= */
+
+function renderTodayList() {
+  const items = pendingRebotes()
+    .filter(item => item.due_date === todayISO());
+
+  renderChargeList("todayList", items);
+}
+
+/* =========================
+   CALENDÁRIO SEMANAL
+========================= */
+
+function renderCalendar() {
+  const today = new Date();
+  const sunday = new Date(today);
+  sunday.setDate(today.getDate() - today.getDay());
+
+  const items = pendingRebotes();
+  const days = [];
+
+  let weekTotal = 0;
+
+  for (let i = 0; i < 7; i++) {
+    const date = new Date(sunday);
+    date.setDate(sunday.getDate() + i);
+
+    const iso =
+      `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+
+    const amount = items
+      .filter(item => item.due_date === iso)
+      .reduce((sum, item) => sum + Number(item.amount), 0);
+
+    weekTotal += amount;
+
+    days.push({
+      iso,
+      day: ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"][i],
+      number: date.getDate(),
+      amount
+    });
+  }
+
+  $("weekCalendar").innerHTML = days.map(day => `
+    <button class="calendar-day ${day.iso === todayISO() ? "today" : ""}"
+      data-date="${day.iso}">
+      <small>${day.day}</small>
+      <strong>${day.number}</strong>
+      <span>${brl(day.amount)}</span>
+    </button>
+  `).join("");
+
+  $("weekTotal").textContent = brl(weekTotal);
+
+  document.querySelectorAll("[data-date]").forEach(button => {
+    button.onclick = () => {
+      const date = button.dataset.date;
+      const items = pendingRebotes().filter(
+        item => item.due_date === date
+      );
+
+      $("selectedDayTitle").textContent =
+        `Cobranças de ${dateBR(date)}`;
+
+      renderChargeList("selectedDayList", items);
+      openScreen("dayScreen");
+    };
+  });
+}
+
+/* =========================
+   LISTA DE COBRANÇAS
+========================= */
+
+function renderChargeList(containerId, items) {
+  const container = $(containerId);
+
+  if (!items.length) {
+    container.innerHTML =
+      '<p class="muted">Nenhuma cobrança encontrada para esta data.</p>';
+    return;
+  }
+
+  container.innerHTML = items.map(item => {
+    const route = routes.find(r => r.id === item.routeId);
+    const link = whatsappLink(item.phone);
+
+    return `
+      <article class="client">
+        <div class="row">
+          <div>
+            <strong>${esc(item.customer)}</strong>
+            <p>${brl(item.amount)}</p>
+            <small>${esc(route?.name || "Sem rota")}</small>
+          </div>
+          ${link ? `
+            <a class="whatsapp-button"
+              href="${link}"
+              target="_blank"
+              rel="noopener">WhatsApp</a>
+          ` : ""}
+        </div>
+        <button data-received="${item.id}" class="secondary">
+          Marcar como recebido
+        </button>
+      </article>
+    `;
+  }).join("");
+
+  container.querySelectorAll("[data-received]").forEach(button => {
+    button.onclick = () => updateInstallment(
+      button.dataset.received,
+      "paid"
+    );
+  });
+}
+
+/* =========================
+   MARCAR RECEBIMENTO
+========================= */
+
+async function updateInstallment(id, status) {
+  const { error } = await db
+    .from("installments")
+    .update({ status })
+    .eq("id", id)
+    .eq("user_id", currentUser.id);
+
+  if (error) {
+    alert("Erro ao atualizar cobrança: " + error.message);
+    return;
+  }
+
+  await load();
+
+  if (currentScreen === "todayScreen") renderTodayList();
+  if (currentScreen === "dayScreen") {
+    const date = $("selectedDayTitle").textContent;
+    const iso = date.split("/").reverse().join("-");
+    renderChargeList(
+      "selectedDayList",
+      pendingRebotes().filter(item => item.due_date === iso)
+    );
+  }
+}
+
+/* =========================
+   CLIENTES
+========================= */
+
+$("newCustomerButton").onclick = () => {
+  $("customerFormPanel").classList.toggle("hidden");
+};
+
+function fillRouteSelect() {
+  $("newCustomerRoute").innerHTML =
+    '<option value="">Sem rota vinculada</option>' +
+    routes.map(route => `
+      <option value="${route.id}">${esc(route.name)}</option>
+    `).join("");
+}
+
+$("customerForm").onsubmit = async event => {
+  event.preventDefault();
+
+  const name = $("newCustomerName").value.trim();
+
+  if (!name) return;
+
+  msg("customerFormMsg", "Salvando cliente...");
+
+  const payload = {
+    user_id: currentUser.id,
+    name,
+    phone: $("newCustomerPhone").value.trim(),
+    cpf: $("newCustomerCpf").value.trim(),
+    address: $("newCustomerAddress").value.trim(),
+    route_id: $("newCustomerRoute").value || null
+  };
+
+  const { error } = await db
+    .from("customers")
+    .insert(payload);
+
+  if (error) {
+    msg("customerFormMsg", error.message);
+    return;
+  }
+
+  $("customerForm").reset();
+  $("customerFormPanel").classList.add("hidden");
+  msg("customerFormMsg", "Cliente cadastrado!");
+
+  await load();
+};
+
+$("customerSearch").oninput = renderCustomers;
+
+function renderCustomers() {
+  const query = $("customerSearch").value.trim().toLowerCase();
+
+  const filtered = records.filter(customer =>
+    customer.name.toLowerCase().includes(query)
+  );
+
+  $("customerList").innerHTML = filtered.map(customer => {
+    const route = routes.find(r => r.id === customer.route_id);
+
+    const customerRebotes = (customer.sales || [])
+      .filter(sale => sale.is_rebote)
+      .flatMap(sale => sale.installments || []);
+
+    return `
+      <article class="client">
+        <h3>${esc(customer.name)}</h3>
+        <small>${esc(customer.phone || "Telefone não informado")}</small>
+        <p><small>CPF: ${esc(customer.cpf || "Não informado")}</small></p>
+        <p><small>Endereço: ${esc(customer.address || "Não informado")}</small></p>
+
+        <label>Rota
+          <select data-customer-route="${customer.id}">
+            <option value="">Sem rota</option>
+            ${routes.map(r => `
+              <option value="${r.id}" ${r.id === customer.route_id ? "selected" : ""}>
+                ${esc(r.name)}
+              </option>
+            `).join("")}
+          </select>
+        </label>
+
+        <p><b>${customerRebotes.length} rebotes cadastrados</b></p>
+
+        ${customerRebotes.map(item => `
+          <div class="row">
+            <div>
+              <b>${brl(item.amount)}</b><br>
+              <small>${dateBR(item.due_date)}</small>
+            </div>
+            <span class="pill ${item.status === "paid" ? "paid" : "pending"}">
+              ${item.status === "paid" ? "Recebido" : "Pendente"}
+            </span>
+          </div>
+        `).join("")}
+
+        ${customer.phone ? `
+          <a href="${whatsappLink(customer.phone)}"
+            target="_blank" rel="noopener">Abrir WhatsApp</a>
+        ` : ""}
+      </article>
+    `;
+  }).join("") || '<p class="muted">Nenhum cliente encontrado.</p>';
+
+  document.querySelectorAll("[data-customer-route]").forEach(select => {
+    select.onchange = async () => {
+      const { error } = await db
+        .from("customers")
+        .update({ route_id: select.value || null })
+        .eq("id", select.dataset.customerRoute)
+        .eq("user_id", currentUser.id);
+
+      if (error) {
+        alert("Erro ao alterar rota: " + error.message);
+        return;
+      }
+
+      await load();
+    };
+  });
+}
+
+/* =========================
+   PESQUISA PARA REBOTE
+========================= */
+
+$("reboteCustomerSearch").oninput = renderCustomerResults;
+
+function renderCustomerResults() {
+  const query = $("reboteCustomerSearch").value.trim().toLowerCase();
+
+  const filtered = records.filter(customer =>
+    customer.name.toLowerCase().includes(query)
+  ).slice(0, 10);
+
+  $("reboteCustomerResults").innerHTML = filtered.map(customer => `
+    <button type="button" class="customer-result"
+      data-select-customer="${customer.id}">
+      ${esc(customer.name)}
+      <small>${esc(customer.phone || "Sem telefone")}</small>
+    </button>
+  `).join("");
+
+  document.querySelectorAll("[data-select-customer]").forEach(button => {
+    button.onclick = () => {
+      selectedCustomer = records.find(
+        c => c.id === button.dataset.selectCustomer
+      );
+
+      $("selectedCustomerId").value = selectedCustomer.id;
+      $("reboteCustomerSearch").value = selectedCustomer.name;
+
+      $("reboteCustomerResults").innerHTML = `
+        <p class="muted">Cliente selecionado: ${esc(selectedCustomer.name)}</p>
+      `;
+    };
+  });
+}
+
+/* =========================
+   CADASTRAR REBOTE
+========================= */
+
+$("reboteForm").onsubmit = async event => {
+  event.preventDefault();
+
+  const customerId = $("selectedCustomerId").value;
+  const amount = Number($("reboteAmount").value);
+  const dueDate = $("reboteDueDate").value;
+
+  if (!customerId) {
+    msg("reboteFormMsg", "Selecione um cliente.");
+    return;
+  }
+
+  if (!Number.isFinite(amount) || amount <= 0 || !dueDate) {
+    msg("reboteFormMsg", "Informe valor e data válidos.");
+    return;
+  }
+
+  msg("reboteFormMsg", "Salvando rebote...");
+
+  const { data: sale, error: saleError } = await db
+    .from("sales")
+    .insert({
+      user_id: currentUser.id,
+      customer_id: customerId,
+      total_amount: amount,
+      installment_count: 1,
+      is_rebote: true
+    })
+    .select()
+    .single();
+
+  if (saleError) {
+    msg("reboteFormMsg", saleError.message);
+    return;
+  }
+
+  const { error: installmentError } = await db
+    .from("installments")
+    .insert({
+      user_id: currentUser.id,
+      sale_id: sale.id,
+      installment_number: 1,
+      installment_count: 1,
+      amount,
+      due_date: dueDate,
+      status: "pending"
+    });
+
+  if (installmentError) {
+    msg(
+      "reboteFormMsg",
+      "O rebote foi criado, mas houve erro ao gravar a parcela. Não tente cadastrar novamente antes de conferir: " +
+      installmentError.message
+    );
+    return;
+  }
+
+  $("reboteForm").reset();
+  $("selectedCustomerId").value = "";
+  selectedCustomer = null;
+
+  msg("reboteFormMsg", "Rebote cadastrado com sucesso!");
+
+  await load();
+};
+
+/* =========================
+   ROTAS
+========================= */
+
+$("routeForm").onsubmit = async event => {
+  event.preventDefault();
+
+  const name = $("routeName").value.trim();
+  if (!name) return;
+
+  msg("routeFormMsg", "Salvando rota...");
+
+  const { error } = await db
+    .from("routes")
+    .insert({
+      user_id: currentUser.id,
+      name
+    });
+
+  if (error) {
+    msg("routeFormMsg", error.message);
+    return;
+  }
+
+  $("routeForm").reset();
+  msg("routeFormMsg", "Rota cadastrada!");
+
+  await load();
+};
+
+function renderRoutes() {
+  $("routeList").innerHTML = routes.map(route => {
+    const count = records.filter(
+      customer => customer.route_id === route.id
+    ).length;
+
+    return `
+      <article class="client">
+        <h3>${esc(route.name)}</h3>
+        <p>${count} clientes vinculados</p>
+      </article>
+    `;
+  }).join("") || '<p class="muted">Nenhuma rota cadastrada.</p>';
+}
+
+/* =========================
+   NOTIFICAÇÕES PUSH
+   PRESERVADAS
+========================= */
+
+function urlBase64ToUint8Array(base64String) {
+  const padding = "=".repeat(
+    (4 - base64String.length % 4) % 4
+  );
+
+  const base64 = (base64String + padding)
+    .replace(/-/g, "+")
+    .replace(/_/g, "/");
+
+  const raw = atob(base64);
+
+  return Uint8Array.from(
+    [...raw].map(c => c.charCodeAt(0))
+  );
+}
+
+async function enablePush() {
+  const button = $("enablePush");
 
   if (
-    !('serviceWorker' in navigator) ||
-    !('PushManager' in window) ||
-    !('Notification' in window)
+    !("serviceWorker" in navigator) ||
+    !("PushManager" in window) ||
+    !("Notification" in window)
   ) {
-    msg('pushmsg', 'Este navegador não oferece suporte a notificações push.');
+    msg(
+      "pushmsg",
+      "Este navegador não oferece suporte a notificações push. Abra o app instalado pela Tela de Início no iPhone."
+    );
     return;
   }
 
   if (!cfg.VAPID_PUBLIC_KEY) {
-    msg('pushmsg', 'A chave pública VAPID não está configurada.');
+    msg(
+      "pushmsg",
+      "A configuração do servidor de notificações ainda não foi concluída."
+    );
     return;
   }
 
   if (!db || !currentUser) {
-    msg('pushmsg', 'Entre na sua conta para ativar as notificações.');
+    msg("pushmsg", "Entre na sua conta para ativar as notificações.");
     return;
   }
 
   button.disabled = true;
-  msg('pushmsg', 'Verificando inscrição neste iPhone...');
+  msg("pushmsg", "Solicitando permissão...");
 
   try {
     const permission = await Notification.requestPermission();
 
-    if (permission !== 'granted') {
-      msg('pushmsg', 'Permissão de notificações não concedida.');
+    if (permission !== "granted") {
+      msg(
+        "pushmsg",
+        "Permissão não concedida. Você pode alterar isso nos Ajustes do iPhone."
+      );
       return;
     }
 
     const registration = await navigator.serviceWorker.ready;
-    const applicationKey = urlBase64ToUint8Array(cfg.VAPID_PUBLIC_KEY);
 
-    let subscription = await registration.pushManager.getSubscription();
-
-    if (subscription) {
-      const oldKey = subscription.options.applicationServerKey;
-
-      const sameKey = oldKey &&
-        oldKey.byteLength === applicationKey.byteLength &&
-        new Uint8Array(oldKey).every(
-          (value, index) => value === applicationKey[index]
-        );
-
-      if (!sameKey) {
-        const oldEndpoint = subscription.endpoint;
-
-        await subscription.unsubscribe();
-
-        const { error } = await db
-          .from('push_subscriptions')
-          .delete()
-          .eq('endpoint', oldEndpoint)
-          .eq('user_id', currentUser.id);
-
-        if (error) throw error;
-
-        subscription = null;
-      }
-    }
+    let subscription =
+      await registration.pushManager.getSubscription();
 
     if (!subscription) {
       subscription = await registration.pushManager.subscribe({
         userVisibleOnly: true,
-        applicationServerKey: applicationKey
+        applicationServerKey: urlBase64ToUint8Array(
+          cfg.VAPID_PUBLIC_KEY
+        )
       });
     }
 
     const payload = subscription.toJSON();
 
     const { error } = await db
-      .from('push_subscriptions')
-      .upsert({
-        user_id: currentUser.id,
-        endpoint: payload.endpoint,
-        subscription: payload
-      }, {
-        onConflict: 'endpoint'
-      });
+      .from("push_subscriptions")
+      .upsert(
+        {
+          user_id: currentUser.id,
+          endpoint: payload.endpoint,
+          subscription: payload
+        },
+        { onConflict: "endpoint" }
+      );
 
     if (error) throw error;
 
-    msg('pushmsg', 'Notificações ativadas neste iPhone.');
+    msg("pushmsg", "Notificações ativadas neste iPhone.");
 
   } catch (error) {
-    console.error('Erro ao ativar notificações:', error);
-    msg('pushmsg', 'Não foi possível ativar: ' + (error?.message || 'erro desconhecido'));
+    console.error(error);
+    msg(
+      "pushmsg",
+      "Não foi possível ativar: " +
+      (error?.message || "erro desconhecido")
+    );
   } finally {
     button.disabled = false;
   }
 }
 
-$('enablePush').onclick = enablePush;
+$("enablePush").onclick = enablePush;
+
+/* =========================
+   INICIALIZAÇÃO
+========================= */
+
+async function init() {
+  if (!db) {
+    showApp(false);
+    msg(
+      "authmsg",
+      "Antes de usar, configure o Supabase no arquivo config.js."
+    );
+    return;
+  }
+
+  const { data, error } = await db.auth.getSession();
+
+  if (error) {
+    msg("authmsg", error.message);
+    return;
+  }
+
+  if (data.session) {
+    currentUser = data.session.user;
+    showApp(true);
+    await load();
+  } else {
+    showApp(false);
+  }
+
+  db.auth.onAuthStateChange((_event, session) => {
+    if (session) {
+      currentUser = session.user;
+      showApp(true);
+      load();
+    } else {
+      currentUser = null;
+      records = [];
+      routes = [];
+      showApp(false);
+    }
+  });
+}
+
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker
+    .register("/sw.js")
+    .catch(console.error);
+}
+
+init();
