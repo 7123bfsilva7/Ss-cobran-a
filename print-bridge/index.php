@@ -63,25 +63,25 @@ if ($method === 'POST' && $path === '/upload') {
   }
 
   $contentType = strtolower(trim(explode(';', $_SERVER['CONTENT_TYPE'] ?? '')[0]));
-  if ($contentType !== 'image/png') jsonResponse(415, ['error' => 'Envie o recibo em PNG.']);
-  $png = file_get_contents('php://input');
-  $pngLength = is_string($png) ? strlen($png) : 0;
-  $pngSignatureOk = $pngLength >= 8 && substr($png, 0, 8) === "\x89PNG\r\n\x1a\n";
-  if (!is_string($png) || $pngLength < 8 || $pngLength > 20 * 1024 * 1024) {
-    jsonResponse(400, [
-      'error' => 'O servidor recebeu uma imagem vazia ou acima de 20 MB.',
-      'received_bytes' => $pngLength,
-      'content_type' => $contentType,
-      'png_signature' => $pngSignatureOk
-    ]);
+  if ($contentType === 'multipart/form-data') {
+    $upload = $_FILES['receipt'] ?? null;
+    if (!is_array($upload) || ($upload['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK ||
+        empty($upload['tmp_name']) || !is_uploaded_file($upload['tmp_name'])) {
+      jsonResponse(400, ['error' => 'O envio multipart não recebeu o arquivo do recibo.', 'upload_error' => $upload['error'] ?? UPLOAD_ERR_NO_FILE]);
+    }
+    $png = file_get_contents($upload['tmp_name']);
+  } elseif ($contentType === 'image/png') {
+    $png = file_get_contents('php://input');
+  } else {
+    jsonResponse(415, ['error' => 'Formato de envio não suportado.', 'content_type' => $contentType]);
   }
-  if (!$pngSignatureOk) {
-    jsonResponse(415, [
-      'error' => 'O conteúdo recebido não possui assinatura PNG válida.',
-      'received_bytes' => $pngLength,
-      'first_bytes_hex' => bin2hex(substr($png, 0, 12)),
-      'content_type' => $contentType
-    ]);
+  $pngLength = is_string($png) ? strlen($png) : 0;
+  $pngSignatureOk = $pngLength >= 8 && substr($png, 0, 8) === "\\x89PNG\\r\\n\\x1a\\n";
+  if (!is_string($png) || $pngLength < 8 || $pngLength > 20 * 1024 * 1024) {
+    jsonResponse(400, ['error' => 'Imagem vazia ou acima de 20 MB.', 'received_bytes' => $pngLength, 'content_type' => $contentType]);
+  }
+  if (!$pngSignatureOk || @getimagesizefromstring($png) === false) {
+    jsonResponse(415, ['error' => 'O arquivo recebido não é uma imagem PNG válida.', 'received_bytes' => $pngLength, 'first_bytes_hex' => bin2hex(substr($png, 0, 12))]);
   }
 
   if (!is_dir($jobsDir) && !@mkdir($jobsDir, 0700, true) && !is_dir($jobsDir)) {
