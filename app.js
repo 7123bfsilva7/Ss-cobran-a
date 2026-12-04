@@ -1109,31 +1109,44 @@ async function sendThermalReceiptToPractiPrint({
   const printId = (window.crypto?.randomUUID?.() || (Date.now() + "-" + Math.random().toString(36).slice(2)));
   const filePath = `${currentUser.id}/receipt-${printId}.png`;
   status.textContent = "Enviando cupom para impressão…";
-  const { data: uploaded, error: uploadError } = await db.storage
-    .from("thermal-print-jobs")
-    .upload(filePath, blob, { contentType: "image/png", upsert: false });
-  if (uploadError) {
-    const uploadDiagnostics = {
-      name: uploadError.name,
-      message: uploadError.message,
-      error: uploadError.error,
-      status: uploadError.status,
-      statusCode: uploadError.statusCode,
-      bucket: "thermal-print-jobs",
-      path: filePath,
-      blobType: blob.type,
-      blobSize: blob.size,
-      appUserId: currentUser.id
-    };
-    console.error("Diagnóstico completo do upload térmico:", uploadDiagnostics, uploadError);
-    throw new Error("UPLOAD " + (uploadError.statusCode || uploadError.status || "ERRO") +
-      " | " + (uploadError.error || uploadError.message || "Sem mensagem") +
-      " | Arquivo: " + Math.round(blob.size / 1024) + " KB");
+  const { data: sessionData, error: sessionError } = await db.auth.getSession();
+  if (sessionError) throw new Error("Sessão: " + sessionError.message);
+  const accessToken = sessionData?.session?.access_token;
+  if (!accessToken) throw new Error("Sessão expirada. Entre novamente no aplicativo.");
+
+  // Chamada REST direta para capturar o corpo original da resposta do Storage.
+  const encodedPath = filePath.split("/").map(encodeURIComponent).join("/");
+  const uploadResponse = await fetch(
+    cfg.SUPABASE_URL + "/storage/v1/object/thermal-print-jobs/" + encodedPath,
+    {
+      method: "POST",
+      headers: {
+        "apikey": cfg.SUPABASE_ANON_KEY,
+        "Authorization": "Bearer " + accessToken,
+        "Content-Type": "image/png",
+        "x-upsert": "false"
+      },
+      body: blob
+    }
+  );
+  const uploadBody = await uploadResponse.text();
+  if (!uploadResponse.ok) {
+    console.error("Resposta original do Storage:", uploadResponse.status, uploadBody);
+    let detail = uploadBody;
+    try {
+      const parsed = JSON.parse(uploadBody);
+      detail = parsed.message || parsed.error || parsed.error_description || uploadBody;
+    } catch (_) {}
+    throw new Error("UPLOAD " + uploadResponse.status + " | " + detail.slice(0, 350));
   }
+  let uploaded;
+  try { uploaded = JSON.parse(uploadBody); }
+  catch (_) { throw new Error("Upload respondeu sem JSON válido: " + uploadBody.slice(0, 200)); }
+
 
   const { data, error: urlError } = await db.storage
     .from("thermal-print-jobs")
-    .createSignedUrl(uploaded.path || filePath, 900);
+    .createSignedUrl(uploaded.Key ? uploaded.Key.replace(/^thermal-print-jobs\//, "") : filePath, 900);
   if (urlError) {
     console.error("Falha ao criar link do cupom térmico:", urlError);
     throw new Error("Imagem enviada, mas não foi possível gerar o link (" + (urlError.statusCode || urlError.status || "Storage") + "): " + (urlError.message || "tente novamente."));
