@@ -1114,7 +1114,10 @@ async function sendThermalReceiptToPractiPrint({
 
   // Envia a imagem pronta para um endereço temporário e entrega o link ao PractiPrint.
   const bucket = db.storage.from("thermal-print-jobs");
-  const objectPath = currentUser.id + "/recibo-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8) + ".png";
+  const uniqueReceiptId = (window.crypto && crypto.randomUUID)
+    ? crypto.randomUUID()
+    : Date.now() + "-" + Math.random().toString(36).slice(2, 12);
+  const objectPath = currentUser.id + "/recibo-" + uniqueReceiptId + ".png";
 
   // Usa o cliente oficial do Supabase para enviar o PNG como Blob.
   const { data: sessionData, error: sessionError } = await db.auth.getSession();
@@ -1125,10 +1128,12 @@ async function sendThermalReceiptToPractiPrint({
   const { error: uploadError } = await bucket.upload(objectPath, blob, {
     contentType: "image/png",
     cacheControl: "900",
-    upsert: true
+    upsert: false
   });
   if (uploadError) {
-    throw new Error("Supabase Storage (" + (uploadError.statusCode || "sem código") + "): " +
+    console.error("Detalhes completos do erro Supabase Storage:", uploadError);
+    throw new Error("Supabase Storage (" + (uploadError.statusCode || "sem código") + " / " +
+      (uploadError.error || "erro") + "): " +
       (uploadError.message || "não foi possível enviar o arquivo"));
   }
 
