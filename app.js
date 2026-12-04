@@ -788,139 +788,123 @@ function generateCustomerPromissoryNote(customerId) {
       if (!jsPDF) throw new Error("A biblioteca de PDF não carregou. Verifique sua conexão.");
       const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
       const pageWidth = doc.internal.pageSize.getWidth();
-      const margin = 20;
+      const pageHeight = doc.internal.pageSize.getHeight();
+      const margin = 15;
       const width = pageWidth - margin * 2;
-      let y = 24;
-      doc.setDrawColor(35, 35, 35);
-      doc.setLineWidth(0.5);
-      doc.rect(margin, 15, width, 267);
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(17);
-      doc.text("NOTA PROMISSORIA", pageWidth / 2, y, { align: "center" });
-      y += 11;
-      doc.setFontSize(10);
-      doc.setFont("helvetica", "normal");
-      doc.text("Documento particular de compromisso de pagamento", pageWidth / 2, y, { align: "center" });
+      const inner = width - 14;
+      const left = margin + 7;
+      let y = 20;
+      const line = (text, x, yy, size=8.5, style="normal") => {
+        doc.setFont("helvetica", style);
+        doc.setFontSize(size);
+        doc.setTextColor(25,25,25);
+        doc.text(String(text), x, yy);
+      };
+
+      // Documento compacto em página única: dados pessoais e vencimento lado a lado.
+      doc.setDrawColor(35,35,35);
+      doc.setLineWidth(0.45);
+      doc.rect(margin, 12, width, pageHeight - 24);
+      doc.setFont("helvetica","bold");
+      doc.setFontSize(15);
+      doc.text("NOTA PROMISSORIA", pageWidth/2, y, {align:"center"});
+      y += 6;
+      doc.setFont("helvetica","normal");
+      doc.setFontSize(8);
+      doc.text("Documento particular de compromisso de pagamento", pageWidth/2, y, {align:"center"});
+      y += 9;
+
+      doc.setFillColor(245,242,249);
+      doc.roundedRect(left, y-4, inner, 12, 1.5, 1.5, "F");
+      line("VALOR TOTAL: " + brl(total), left+3, y+1, 10, "bold");
+      line("Vencimento final: " + dateBR(dueDate), pageWidth-margin-7, y+1, 8.5, "normal");
+      y += 15;
+
+      const gap = 5;
+      const colW = (inner-gap)/2;
+      const boxY = y-4;
+      doc.setDrawColor(190,190,190);
+      doc.roundedRect(left,boxY,colW,32,1.5,1.5,"S");
+      doc.roundedRect(left+colW+gap,boxY,colW,32,1.5,1.5,"S");
+      line("EMITENTE (CLIENTE)",left+3,y+2,8.5,"bold");
+      line("Nome: " + String(customer.name || "—"),left+3,y+8,7.8);
+      line("CPF: " + String(customer.cpf || "Não informado"),left+3,y+14,7.8);
+      line("Telefone: " + String(customer.phone || "Não informado"),left+3,y+20,7.8);
+      line("VENCIMENTO E PAGAMENTO",left+colW+gap+3,y+2,8.5,"bold");
+      line("Vencimento: " + dateBR(dueDate),left+colW+gap+3,y+8,7.8);
+      line("Local: " + paymentPlace,left+colW+gap+3,y+14,7.8);
+      line("Emissão: " + dateBR(issued),left+colW+gap+3,y+20,7.8);
+      y += 36;
+
+      const payH=22;
+      doc.setFillColor(242,237,250);
+      doc.setDrawColor(105,65,155);
+      doc.roundedRect(left,y-3,inner,payH,1.5,1.5,"FD");
+      line("INFORMAÇÕES PARA PAGAMENTO",left+3,y+2,8.2,"bold");
+      line("PIX (telefone): 37 99870-9378   |   Caixa ou casa lotérica",left+3,y+8,8);
+      line("Agência: 2743   |   Conta corrente: 575314813-8",left+3,y+14,8);
+      y += payH+4;
+
+      line("PARCELAS",left,y,8.5,"bold");
+      y += 4;
+      installments.sort((a,b)=>String(a.due_date).localeCompare(String(b.due_date)));
+      const half=Math.ceil(installments.length/2);
+      const colGap=6;
+      const listW=(inner-colGap)/2;
+      const rowsLeft=installments.slice(0,half);
+      const rowsRight=installments.slice(half);
+      const maxRows=Math.max(rowsLeft.length,rowsRight.length);
+      const availableForRows=pageHeight-25-y-48;
+      const rowH=Math.max(3.5,Math.min(5.2,availableForRows/Math.max(1,maxRows)));
+      const fontSize=Math.max(6.5,Math.min(8,rowH*1.48));
+      const drawRows=(rows,x)=>{
+        rows.forEach((item,index)=>{
+          const yy=y+index*rowH;
+          const label="Parc. "+item.installment_number+"/"+item.installment_count+"  "+brl(item.amount)+"  "+dateBR(item.due_date);
+          line(label,x,yy+rowH*0.72,fontSize);
+          if(index<rows.length-1){
+            doc.setDrawColor(225,225,225);
+            doc.setLineWidth(0.15);
+            doc.line(x,yy+rowH,x+listW,yy+rowH);
+          }
+        });
+      };
+      drawRows(rowsLeft,left);
+      drawRows(rowsRight,left+listW+colGap);
+      y += maxRows*rowH+5;
+
+      // Bloco final compacto, mantendo assinatura, identificação e credor na mesma página.
+      line("DECLARAÇÃO DE COMPROMISSO E CONCORDÂNCIA",left,y,8.2,"bold");
+      y += 4.5;
+      doc.setFont("helvetica","normal");
+      doc.setFontSize(7.2);
+      const declaration="Declaro que conferi os dados e reconheço o valor e as parcelas descritos como compromisso financeiro, comprometendo-me a realizar os pagamentos nos vencimentos indicados.";
+      const declarationLines=doc.splitTextToSize(declaration,inner);
+      doc.text(declarationLines,left,y);
+      y += declarationLines.length*3.2+3;
+
+      line("ASSINATURA DO EMITENTE",pageWidth/2,y,7.8,"bold");
+      y += 2;
+      doc.addImage(signatureData,"PNG",pageWidth/2-25,y,50,14);
       y += 16;
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(12);
-      doc.text("Valor total: " + brl(total), margin + 7, y);
-      y += 13;
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(10.5);
-      const paragraph = "No vencimento abaixo indicado, o emitente declara que reconhece o compromisso de pagar a " + creditor +
-        ", inscrito no CNPJ sob nº " + cnpj + ", a quantia de " + brl(total) +
-        ", referente às compras e parcelas discriminadas neste documento.";
-      const wrapped = doc.splitTextToSize(paragraph, width - 14);
-      doc.text(wrapped, margin + 7, y);
-      y += wrapped.length * 5.2 + 10;
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(10);
-      doc.text("DADOS DO EMITENTE (CLIENTE)", margin + 7, y);
-      y += 8;
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(10);
-      doc.text("Nome: " + String(customer.name || "—"), margin + 7, y); y += 7;
-      doc.text("CPF: " + String(customer.cpf || "Não informado"), margin + 7, y); y += 7;
-      doc.text("Telefone: " + String(customer.phone || "Não informado"), margin + 7, y); y += 12;
-      doc.setFont("helvetica", "bold");
-      doc.text("VENCIMENTO E PAGAMENTO", margin + 7, y); y += 8;
-      doc.setFont("helvetica", "normal");
-      doc.text("Data de vencimento final: " + dateBR(dueDate), margin + 7, y); y += 7;
-      doc.text("Local de pagamento: " + paymentPlace, margin + 7, y); y += 7;
-      doc.text("Data de emissão: " + dateBR(issued), margin + 7, y); y += 8;
-
-      // Quadro destacado com as instruções de pagamento
-      const paymentBoxHeight = 31;
-      doc.setFillColor(242, 237, 250);
-      doc.setDrawColor(105, 65, 155);
-      doc.setLineWidth(0.7);
-      doc.roundedRect(margin + 5, y - 2, width - 10, paymentBoxHeight, 2, 2, "FD");
-      doc.setTextColor(65, 30, 115);
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(10);
-      doc.text("INFORMACOES PARA PAGAMENTO", margin + 10, y + 5);
-      doc.setTextColor(20, 20, 20);
-      doc.setFontSize(9.5);
-      doc.text("PIX - chave telefone: 37 99870-9378", margin + 10, y + 13);
-      doc.text("Pagamento na Caixa ou casa loterica", margin + 10, y + 20);
-      doc.text("Agencia: 2743   |   Conta corrente: 575314813-8", margin + 10, y + 27);
-      y += paymentBoxHeight + 5;
-
-      doc.setFont("helvetica", "bold");
-      doc.text("PARCELAS", margin + 7, y); y += 7;
-      installments.sort((a,b) => String(a.due_date).localeCompare(String(b.due_date)));
-      doc.setFont("helvetica", "normal");
-      installments.forEach(item => {
-        const row = "Parcela " + item.installment_number + "/" + item.installment_count +
-          " — " + brl(item.amount) + " — venc. " + dateBR(item.due_date);
-        const lines = doc.splitTextToSize(row, width - 14);
-        doc.text(lines, margin + 7, y);
-        y += lines.length * 5 + 1;
-      });
+      doc.setDrawColor(80,80,80);
+      doc.line(left+25,y,pageWidth-margin-25,y);
+      y += 4;
+      line("Assinado por: "+String(customer.name||"Cliente"),left,y,7.2);
+      line("Data e hora: "+signatureDateTime,left+inner*0.52,y,7.2);
+      y += 4;
+      line("Identificador: "+documentId,left,y,7.2);
       y += 5;
-
-      // Mantém declaração, assinatura e identificação juntas; se necessário, continua em nova página.
-      if (y > 175) {
-        doc.addPage();
-        y = 24;
-        doc.setDrawColor(35, 35, 35);
-        doc.setLineWidth(0.5);
-        doc.rect(margin, 15, width, 267);
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(12);
-        doc.text("NOTA PROMISSORIA - CONTINUACAO", pageWidth / 2, y, { align: "center" });
-        y += 14;
-      }
-
-      doc.setFont("helvetica", "bold");
-      doc.text("DECLARAÇÃO DE COMPROMISSO E CONCORDÂNCIA", margin + 7, y); y += 7;
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(9);
-      const declaration = "Declaro que conferi os dados, reconheço o valor e as parcelas acima descritos como compromisso financeiro assumido e me comprometo a realizar os pagamentos nos vencimentos indicados. Minha assinatura eletrônica (imagem) abaixo representa minha concordância com este registro.";
-      const declarationLines = doc.splitTextToSize(declaration, width - 14);
-      doc.text(declarationLines, margin + 7, y);
-      y += declarationLines.length * 4.5 + 5;
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(9);
-      doc.text("ASSINATURA DO EMITENTE", pageWidth / 2, y, { align: "center" }); y += 3;
-      doc.addImage(signatureData, "PNG", pageWidth / 2 - 35, y, 70, 23);
-      y += 27;
-      doc.setDrawColor(70, 70, 70);
-      doc.line(margin + 28, y, pageWidth - margin - 28, y); y += 6;
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(8.5);
-      doc.text("Assinado por: " + String(customer.name || "Cliente"), margin + 7, y); y += 5;
-      doc.text("Data e hora: " + signatureDateTime, margin + 7, y); y += 5;
-      doc.text("Identificador: " + documentId, margin + 7, y); y += 8;
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(9);
-      doc.text("CREDOR", margin + 7, y); y += 6;
-      doc.setFont("helvetica", "normal");
-      doc.text(creditor, margin + 7, y); y += 6;
-      doc.text("CNPJ: " + cnpj, margin + 7, y); y += 9;
-      // O aviso jurídico acompanha o conteúdo e nunca usa coordenada fixa sobre a assinatura.
-      doc.setFontSize(7.5);
-      doc.setTextColor(90, 90, 90);
-      const disclaimer = "Modelo particular de compromisso de pagamento. A assinatura desenhada é inserida como imagem e não corresponde, por si só, a certificado digital ou garantia automática de validade jurídica. Este documento não é cupom fiscal nem comprovante de quitação.";
-      const note = doc.splitTextToSize(disclaimer, width - 14);
-      const noteHeight = note.length * 3.5;
-      if (y + noteHeight > 276) {
-        doc.addPage();
-        y = 24;
-        doc.setDrawColor(35, 35, 35);
-        doc.setLineWidth(0.5);
-        doc.rect(margin, 15, width, 267);
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(12);
-        doc.setTextColor(20, 20, 20);
-        doc.text("INFORMAÇÕES COMPLEMENTARES", pageWidth / 2, y, { align: "center" });
-        y += 14;
-        doc.setFont("helvetica", "normal");
-        doc.setFontSize(7.5);
-        doc.setTextColor(90, 90, 90);
-      }
-      doc.text(note, margin + 7, y);
+      line("CREDOR: "+creditor,left,y,7.8,"bold");
+      y += 4;
+      line("CNPJ: "+cnpj,left,y,7.2);
+      y += 4;
+      doc.setFont("helvetica","normal");
+      doc.setFontSize(6.2);
+      doc.setTextColor(90,90,90);
+      const disclaimer="Modelo particular de compromisso de pagamento. A assinatura desenhada é inserida como imagem e não corresponde, por si só, a certificado digital ou garantia automática de validade jurídica. Este documento não é cupom fiscal nem comprovante de quitação.";
+      const note=doc.splitTextToSize(disclaimer,inner);
+      doc.text(note,left,Math.min(y,pageHeight-15-note.length*2.6));
 
       const blob = doc.output("blob");
       const url = pdfWindow.URL.createObjectURL(blob);
