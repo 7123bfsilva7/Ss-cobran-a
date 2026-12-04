@@ -18,6 +18,7 @@ const $ = id => document.getElementById(id);
 let currentUser = null;
 let records = [];
 let routes = [];
+let selectedNotesFilter = "rebote";
 
 let notificationPreferences = {
   general_enabled: true,
@@ -383,10 +384,11 @@ function getTotals(items) {
 
     if (item.status === "paid") {
       totals.received += amount;
-    } else if (item.sale?.is_rebote) {
-      totals.rebote += amount;
     } else if (item.due_date < today()) {
       totals.overdue += amount;
+    } else {
+      // Pendentes e rebotes ficam na mesma categoria: Rebotes.
+      totals.rebote += amount;
     }
   });
 
@@ -395,9 +397,9 @@ function getTotals(items) {
 
 function installmentSituation(item) {
   if (item.status === "paid") return "Recebido";
-  if (item.sale?.is_rebote) return "Rebote";
   if (item.due_date < today()) return "Vencido";
-  return "Pendente";
+  // Não existe mais uma categoria separada para notas pendentes.
+  return "Rebote";
 }
 
 function render() {
@@ -1401,14 +1403,24 @@ function renderNotes() {
   if (!container) return;
 
   const query = $("noteSearch")?.value.trim().toLowerCase() || "";
+  const categoryByFilter = {
+    rebote: "Rebote",
+    received: "Recebido",
+    overdue: "Vencido"
+  };
 
   const items = allInstallments()
     .filter(item =>
-      item.customer.name.toLowerCase().includes(query)
+      item.customer.name.toLowerCase().includes(query) &&
+      installmentSituation(item) === categoryByFilter[selectedNotesFilter]
     )
-    .sort((a, b) =>
-      a.due_date.localeCompare(b.due_date)
-    );
+    .sort((a, b) => a.due_date.localeCompare(b.due_date));
+
+  document.querySelectorAll("[data-note-filter]").forEach(button => {
+    const active = button.dataset.noteFilter === selectedNotesFilter;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
 
   container.innerHTML = items.map(item => `
     <article class="client">
@@ -1430,12 +1442,19 @@ function renderNotes() {
         ${item.status === "paid" ? "Desfazer recebimento" : "Marcar como recebida"}
       </button>
     </article>
-  `).join("") || "<p>Nenhuma nota encontrada.</p>";
+  `).join("") || "<p>Nenhuma nota nesta categoria.</p>";
 
   container.querySelectorAll("[data-pay]").forEach(button => {
     button.addEventListener("click", () => togglePayment(button));
   });
 }
+
+document.querySelectorAll("[data-note-filter]").forEach(button => {
+  button.addEventListener("click", () => {
+    selectedNotesFilter = button.dataset.noteFilter;
+    renderNotes();
+  });
+});
 
 $("noteSearch")?.addEventListener("input", renderNotes);
 
