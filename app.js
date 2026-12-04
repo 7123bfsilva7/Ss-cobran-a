@@ -2190,9 +2190,8 @@ init();
 ===================================================== */
 function classifyReportInstallment(item) {
   if (item.status === "paid") return "received";
-  if (item.sale?.is_rebote) return "rebote";
   if (item.due_date < today()) return "overdue";
-  return "open";
+  return "rebote";
 }
 
 function reportRows() {
@@ -2247,14 +2246,12 @@ function exportNotesReportPdf() {
   const filters = {
     rebote: $("reportFilterRebote")?.checked !== false,
     received: $("reportFilterReceived")?.checked !== false,
-    overdue: $("reportFilterOverdue")?.checked !== false,
-    open: $("reportFilterOpen")?.checked !== false
+    overdue: $("reportFilterOverdue")?.checked !== false
   };
   const groups = {
     rebote: items.filter(item => classifyReportInstallment(item) === "rebote"),
     received: items.filter(item => classifyReportInstallment(item) === "received"),
-    overdue: items.filter(item => classifyReportInstallment(item) === "overdue"),
-    open: items.filter(item => classifyReportInstallment(item) === "open")
+    overdue: items.filter(item => classifyReportInstallment(item) === "overdue")
   };
   Object.keys(groups).forEach(key => {
     if (!filters[key]) groups[key] = [];
@@ -2351,7 +2348,7 @@ button{width:100%;min-height:48px;margin-top:12px;border:1px solid #111;backgrou
       doc.text("Quantidade de parcelas: " + reportData.totalCount, margin, 52);
       doc.text("Valor total: " + brl(reportData.totalAmount), margin + 75, 52);
       let summaryY = 60;
-      const labels = { rebote: "REBOTES", received: "RECEBIDOS", overdue: "VENCIDOS", open: "EM ABERTO" };
+      const labels = { rebote: "REBOTES", received: "RECEBIDOS", overdue: "VENCIDOS" };
       Object.entries(reportData.totals).forEach(([key, data]) => {
         if (!data.count) return;
         doc.text(labels[key] + ": " + data.count + " registro(s) — " + brl(data.amount), margin, summaryY);
@@ -2362,8 +2359,7 @@ button{width:100%;min-height:48px;margin-top:12px;border:1px solid #111;backgrou
       const sections = [
         ["REBOTES", "rebote"],
         ["RECEBIDOS", "received"],
-        ["VENCIDOS", "overdue"],
-        ["EM ABERTO", "open"]
+        ["VENCIDOS", "overdue"]
       ];
       let y = summaryY + 9;
       sections.forEach(([title, key]) => {
