@@ -867,3 +867,280 @@ input[type="checkbox"] {
     transition-duration: .01ms !important;
   }
 }
+
+/* ==========================================
+   SS COBRANÇAS — VISUAL EVOLUÍDO
+   Animações, cores e microinterações
+========================================== */
+
+:root {
+  --color-gold: #f4bd48;
+  --color-green: #35c982;
+  --color-red: #f06472;
+  --color-purple: #a78bfa;
+  --color-blue: #38bdf8;
+  --color-orange: #f59e0b;
+  --color-pink: #f472b6;
+
+  --ease-smooth: cubic-bezier(.22, 1, .36, 1);
+  --ease-spring: cubic-bezier(.2, .8, .2, 1);
+}
+
+/* Transições gerais */
+
+button,
+a,
+.client,
+.panel,
+.summary-card,
+.calendar-day,
+.shortcut-grid button {
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform .25s var(--ease-smooth),
+    background-color .25s ease,
+    border-color .25s ease,
+    box-shadow .25s ease,
+    opacity .25s ease;
+}
+
+/* Entrada suave das páginas */
+
+.app-page {
+  animation: ssPageEnter .42s var(--ease-smooth) both;
+}
+
+@keyframes ssPageEnter {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+    filter: blur(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+/* Cartões */
+
+.client,
+.panel,
+.summary-card,
+.today-card,
+.preview-card {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.client::before,
+.panel::before,
+.summary-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: linear-gradient(
+    180deg,
+    var(--gold-light),
+    transparent
+  );
+  opacity: .7;
+  pointer-events: none;
+}
+
+.client:active,
+.panel:active,
+.summary-card:active {
+  transform: scale(.985);
+}
+
+/* Cores dos indicadores */
+
+.summary-card:nth-child(1) {
+  border-color: rgba(245,158,11,.2);
+  background: linear-gradient(
+    145deg,
+    rgba(245,158,11,.10),
+    var(--card) 75%
+  );
+}
+
+.summary-card:nth-child(2) {
+  border-color: rgba(53,201,130,.2);
+  background: linear-gradient(
+    145deg,
+    rgba(53,201,130,.10),
+    var(--card) 75%
+  );
+}
+
+.summary-card:nth-child(3) {
+  border-color: rgba(240,100,114,.2);
+  background: linear-gradient(
+    145deg,
+    rgba(240,100,114,.10),
+    var(--card) 75%
+  );
+}
+
+/* Atalhos */
+
+.shortcut-grid button {
+  position: relative;
+  overflow: hidden;
+  border-color: rgba(255,255,255,.07);
+  background: linear-gradient(
+    145deg,
+    #192b47,
+    #101e35
+  );
+}
+
+.shortcut-grid button span {
+  background: linear-gradient(
+    145deg,
+    rgba(244,189,72,.22),
+    rgba(244,189,72,.07)
+  );
+  box-shadow: 0 5px 18px rgba(244,189,72,.08);
+}
+
+.shortcut-grid button:active {
+  transform: scale(.94);
+}
+
+/* Calendário */
+
+.calendar-day {
+  position: relative;
+  overflow: hidden;
+}
+
+.calendar-day:active {
+  transform: scale(.93);
+  border-color: var(--gold);
+}
+
+.calendar-day .calendar-dot {
+  box-shadow: 0 0 9px rgba(244,189,72,.65);
+}
+
+/* Botões */
+
+.primary-btn,
+.secondary-btn,
+.danger-btn {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform .2s var(--ease-spring),
+    filter .2s ease,
+    box-shadow .2s ease;
+}
+
+.primary-btn:active,
+.secondary-btn:active,
+.danger-btn:active {
+  transform: scale(.96);
+  filter: brightness(1.12);
+}
+
+/* Navegação */
+
+.bottom-nav {
+  animation: ssNavEnter .5s var(--ease-smooth) both;
+}
+
+@keyframes ssNavEnter {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 20px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+.bottom-nav button.active {
+  box-shadow: inset 0 0 0 1px rgba(244,189,72,.12);
+}
+
+.bottom-nav button:active {
+  transform: scale(.91);
+}
+
+/* Ícones vetoriais Lucide */
+
+.lucide,
+svg[data-lucide] {
+  width: 22px;
+  height: 22px;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+}
+
+.shortcut-grid svg {
+  width: 25px;
+  height: 25px;
+}
+
+.bottom-nav svg {
+  width: 21px;
+  height: 21px;
+}
+
+/* Badges coloridas */
+
+.status-received {
+  color: var(--color-green);
+  background: rgba(53,201,130,.12);
+}
+
+.status-overdue {
+  color: var(--color-red);
+  background: rgba(240,100,114,.12);
+}
+
+.status-rebote {
+  color: var(--color-orange);
+  background: rgba(245,158,11,.12);
+}
+
+.status-info {
+  color: var(--color-blue);
+  background: rgba(56,189,248,.12);
+}
+
+.status-route {
+  color: var(--color-purple);
+  background: rgba(167,139,250,.12);
+}
+
+/* Foco acessível */
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
+
+/* Respeito à preferência por movimento reduzido */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
