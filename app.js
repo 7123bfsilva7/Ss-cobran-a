@@ -24,7 +24,7 @@ let notificationPreferences = {
   evening_enabled: true
 };
 
-let selectedCalendarDate = today();
+let selectedCalendarDate = localDate();
 
 const brl = value =>
   Number(value || 0).toLocaleString("pt-BR", {
