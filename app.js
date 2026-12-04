@@ -1272,53 +1272,89 @@ function generateThermalReceipt(customerId) {
       shareButton.type = "button"; shareButton.textContent = "Compartilhar PDF";
       const printButton = output.document.createElement("button");
       printButton.type = "button";
-      printButton.textContent = "Imprimir na térmica 58 mm";
+      printButton.textContent = "Abrir recibo para impressão 58 mm";
       actions.append(openLink, shareButton, printButton);
       output.document.querySelector("main").appendChild(actions);
-      printButton.addEventListener("click", async () => {
-        printButton.disabled = true;
-        try {
-          const printFile = await sendThermalReceiptToPractiPrint({
-            customer, installments, total, dueDate, issued,
-            signatureDateTime, documentId, signatureData, status
-          });
-          const shareThermalButton = output.document.createElement("button");
-          shareThermalButton.type = "button";
-          shareThermalButton.textContent = "Toque aqui para enviar ao PractiPrint";
-          shareThermalButton.style.cssText = "display:block;width:100%;margin-top:12px;background:#5126a5;color:#fff;border:0;border-radius:12px;padding:18px;font-weight:700;font-size:17px;";
-          printButton.insertAdjacentElement("afterend", shareThermalButton);
-          status.textContent = "Imagem pronta. Toque no novo botão para abrir o compartilhamento do iPhone e escolha o PractiPrint.";
-          shareThermalButton.addEventListener("click", () => {
-            // Chamada síncrona no gesto direto do usuário: requisito do Safari.
-            if (!output.navigator.share) {
-              status.textContent = "Compartilhamento de arquivos não disponível neste navegador. Abra pelo Safari.";
-              return;
-            }
-            if (output.navigator.canShare && !output.navigator.canShare({ files: [printFile] })) {
-              status.textContent = "O iPhone não aceitou compartilhar a imagem. Tente abrir o app no Safari.";
-              return;
-            }
-            const sharePromise = output.navigator.share({
-              files: [printFile],
-              title: "Recibo SS Variedades",
-              text: "Recibo térmico 58 mm — SS Variedades"
-            });
-            sharePromise.then(() => {
-              status.textContent = "Compartilhamento concluído. Selecione PractiPrint e envie para a impressora.";
-            }).catch(error => {
-              if (error?.name !== "AbortError") {
-                console.error("Falha no compartilhamento térmico:", error);
-                status.textContent = "Falha ao abrir o compartilhamento: " + (error.message || "erro desconhecido");
-              }
-            });
-          });
-          printButton.disabled = false;
-          printButton.textContent = "Imagem preparada";
-        } catch (error) {
-          console.error("Erro ao preparar recibo térmico:", error);
-          status.textContent = "Falha na impressão: " + (error.message || "não foi possível preparar a imagem.");
-          printButton.disabled = false;
-        }
+
+      printButton.addEventListener("click", () => {
+        const sortedInstallments = installments.slice().sort((a, b) =>
+          String(a.due_date).localeCompare(String(b.due_date))
+        );
+        const installmentRows = sortedInstallments.map(item =>
+          '<tr><td>' + esc(String(item.installment_number || "—") + "/" + String(item.installment_count || "—")) +
+          '</td><td>' + esc(dateBR(item.due_date)) +
+          '</td><td class="money">' + esc(brl(item.amount)) + '</td></tr>'
+        ).join("");
+        const signatureMarkup = signatureData
+          ? '<img class="signature" src="' + signatureData + '" alt="Assinatura do cliente">'
+          : '<div class="signature-empty">Assinatura não disponível</div>';
+
+        // Substitui o conteúdo da janela por uma página exclusiva do recibo.
+        // Assim o botão Imprimir do navegador PractiPrint nunca captura a lista de clientes.
+        output.document.open();
+        output.document.write(`<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Recibo SS Variedades - 58 mm</title>
+<style>
+  *{box-sizing:border-box}
+  @page{size:58mm auto;margin:2mm}
+  html,body{margin:0;padding:0;background:#fff;color:#111}
+  body{font-family:Arial,sans-serif;width:54mm;margin:0 auto;font-size:10pt;line-height:1.25}
+  .receipt{width:100%;padding:2mm 0}
+  h1{font-size:15pt;text-align:center;margin:0 0 2mm}
+  .subtitle{text-align:center;font-weight:bold;font-size:10pt;margin-bottom:3mm}
+  .rule{border-top:1px dashed #222;margin:3mm 0}
+  .field{margin:1.5mm 0;overflow-wrap:anywhere}
+  .strong{font-weight:bold}
+  table{width:100%;border-collapse:collapse;font-size:9pt}
+  th,td{text-align:left;padding:1.2mm 0;vertical-align:top}
+  th{border-bottom:1px solid #222}
+  .money{text-align:right;white-space:nowrap}
+  .signature{display:block;width:100%;height:20mm;object-fit:contain;margin:2mm 0}
+  .signature-empty{height:20mm}
+  .center{text-align:center}
+  .small{font-size:8pt}
+  .print-hint{font:14px Arial,sans-serif;background:#eee;padding:10px;margin:8px 0;text-align:center}
+  @media print{.print-hint{display:none}body{width:54mm}}
+</style>
+</head>
+<body>
+<div class="print-hint">Recibo pronto. Use o comando Imprimir do PractiPrint para imprimir somente este documento.</div>
+<main class="receipt">
+<h1>SS VARIEDADES</h1>
+<div class="subtitle">RECIBO DE COMPROMISSO DE PAGAMENTO</div>
+<div class="rule"></div>
+<div class="field"><b>CLIENTE:</b> ${esc(customer.name || "—")}</div>
+<div class="field"><b>CPF:</b> ${esc(customer.cpf || "Não informado")}</div>
+<div class="field"><b>TELEFONE:</b> ${esc(customer.phone || "Não informado")}</div>
+<div class="rule"></div>
+<div class="field strong">VALOR TOTAL: ${esc(brl(total))}</div>
+<div class="field strong">VENCIMENTO FINAL: ${esc(dateBR(dueDate))}</div>
+<div class="field">EMISSÃO: ${esc(dateBR(issued))}</div>
+<div class="rule"></div>
+<div class="strong center">PARCELAS</div>
+<table><thead><tr><th>Nº</th><th>Vencimento</th><th class="money">Valor</th></tr></thead><tbody>${installmentRows}</tbody></table>
+<div class="rule"></div>
+<div class="field"><b>CREDOR:</b> Bruno Henrique Alves da Silva Filho</div>
+<div class="field"><b>CNPJ:</b> 46.983.352/0001-05</div>
+<div class="field"><b>LOCAL:</b> Santo Antônio do Monte - MG</div>
+<div class="field strong">PIX (TELEFONE): 37 99870-9378</div>
+<div class="rule"></div>
+<div class="strong center">DECLARAÇÃO DE COMPROMISSO</div>
+<p>Declaro que conferi os dados, reconheço o valor acima como compromisso financeiro referente às compras e parcelas discriminadas e me comprometo a realizar o pagamento até os vencimentos indicados. A assinatura abaixo representa minha concordância com este registro.</p>
+<div class="strong center">ASSINATURA ELETRÔNICA</div>
+${signatureMarkup}
+<div class="field">Assinado por: ${esc(customer.name || "Cliente")}</div>
+<div class="field">Data/hora: ${esc(signatureDateTime)}</div>
+<div class="field small">ID: ${esc(documentId)}</div>
+<div class="rule"></div>
+<p class="small center">Documento particular de compromisso. Não é cupom fiscal nem comprovante de pagamento realizado ou quitação.</p>
+</main>
+</body></html>`);
+        output.document.close();
       });
       shareButton.addEventListener("click", async () => {
         try {
