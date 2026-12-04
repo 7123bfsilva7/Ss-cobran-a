@@ -23,9 +23,14 @@
     <!-- AUTENTICAÇÃO -->
     <section id="auth" class="auth-screen">
       <div class="brand">
-        <div class="brand-icon" aria-label="SS">SS</div>
-        <h1>SS <span>Cobranças</span></h1>
-        <p>Organização e controle das suas cobranças</p>
+        <div class="auth-art">
+          <img src="/assets/nossa-senhora-hero.svg" alt="Ilustração de Nossa Senhora em oração, com manto azul e luz dourada">
+          <div class="auth-art-caption">FEITO COM CUIDADO, ORGANIZADO COM CONFIANÇA</div>
+        </div>
+        <div class="brand-lockup">
+          <div class="brand-icon" aria-label="SS">SS</div>
+          <div><h1>SS <span>Cobranças</span></h1><p>Organização e controle das suas cobranças</p></div>
+        </div>
       </div>
 
       <div class="auth-card">
@@ -62,7 +67,7 @@
 
         <button id="profileButton" class="profile-button"
           type="button" aria-label="Perfil">
-          <span>👤</span>
+          <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.8 20c.7-4 3.1-6 7.2-6s6.5 2 7.2 6"/></svg>
         </button>
       </header>
 
@@ -136,19 +141,19 @@
 
         <div class="shortcut-grid">
           <button type="button" data-page="clients">
-            <span>👥</span> Clientes
+            <span class="shortcut-icon"><svg viewBox="0 0 24 24"><path d="M16 20v-1.5a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4V20"/><circle cx="9" cy="7" r="3.5"/><path d="M16 4.2a3.5 3.5 0 0 1 0 6.8M18 14.5a4 4 0 0 1 4 4V20"/></svg></span> Clientes
           </button>
 
           <button type="button" data-page="notes">
-            <span>🧾</span> Notas
+            <span class="shortcut-icon"><svg viewBox="0 0 24 24"><path d="M6 2.8h9l4 4V21H6z"/><path d="M14.5 3v4.5H19M9 12h7M9 16h7"/></svg></span> Notas
           </button>
 
           <button type="button" data-page="routes">
-            <span>🗺️</span> Rotas
+            <span class="shortcut-icon"><svg viewBox="0 0 24 24"><path d="M3 6.5 8.5 4l7 2.5L21 4v13.5L15.5 20l-7-2.5L3 20z"/><path d="M8.5 4v13.5M15.5 6.5V20"/><path d="M12 9a2 2 0 1 0 0 4c1.5 0 2-1.2 2-2 0-1.1-.9-2-2-2z"/></svg></span> Rotas
           </button>
 
           <button type="button" data-page="notifications">
-            <span>🔔</span> Notificações
+            <span class="shortcut-icon"><svg viewBox="0 0 24 24"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg></span> Notificações
           </button>
         </div>
       </section>
@@ -371,27 +376,27 @@
       <!-- NAVEGAÇÃO INFERIOR -->
       <nav class="bottom-nav" aria-label="Navegação principal">
         <button type="button" data-page="home">
-          <span>⌂</span>
+          <svg viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg>
           <small>Início</small>
         </button>
 
         <button type="button" data-page="clients">
-          <span>♙</span>
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2z"/></svg>
           <small>Clientes</small>
         </button>
 
         <button type="button" data-page="notes">
-          <span>▤</span>
+          <svg viewBox="0 0 24 24"><path d="M5 3h14v18H5zM8 7h8M8 11h8M8 15h5"/></svg>
           <small>Notas</small>
         </button>
 
         <button type="button" data-page="routes">
-          <span>⌖</span>
+          <svg viewBox="0 0 24 24"><path d="M12 22s7-7.1 7-13a7 7 0 1 0-14 0c0 5.9 7 13 7 13z"/><circle cx="12" cy="9" r="2.2"/></svg>
           <small>Rotas</small>
         </button>
 
         <button type="button" data-page="notifications">
-          <span>♧</span>
+          <svg viewBox="0 0 24 24"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
           <small>Alertas</small>
         </button>
       </nav>
