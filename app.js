@@ -1664,7 +1664,7 @@ button{width:100%;min-height:48px;margin-top:12px;border:0;border-radius:12px;ba
       doc.text("Rebotes: " + reportData.groups.rebote.length + "   Recebidos: " + reportData.groups.received.length + "   Vencidos: " + reportData.groups.overdue.length + "   Em aberto: " + reportData.groups.open.length, 14, 53);
 
       const sections = [
-        ["REBOTЕ", reportData.groups.rebote, [190, 145, 75]],
+        ["REBOTES", reportData.groups.rebote, [190, 145, 75]],
         ["RECEBIDOS", reportData.groups.received, [85, 160, 120]],
         ["VENCIDOS", reportData.groups.overdue, [190, 90, 100]],
         ["EM ABERTO", reportData.groups.open, [100, 145, 185]]
