@@ -1360,12 +1360,10 @@ function generateThermalReceipt(customerId) {
         Promise.resolve(shareRequest).then(() => {
           status.textContent = "Recibo enviado. Conclua a impressão no BR RawPrinter.";
         }).catch(error => {
-          if (error.name === "AbortError") {
-            status.textContent = "Compartilhamento cancelado. Toque em Enviar para impressora para tentar novamente.";
-          } else {
+          if (error.name !== "AbortError") {
             console.error("Erro ao compartilhar recibo:", error);
-            showReceiptShareFallback(blob, fileName, status, output);
           }
+          showReceiptShareFallback(blob, fileName, status, output);
         });
       } else {
         showReceiptShareFallback(blob, fileName, status, output);
