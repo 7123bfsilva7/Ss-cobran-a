@@ -2122,3 +2122,24 @@ button:active, .calendar-day:active, .bottom-nav button:active {
     will-change: auto;
   }
 }
+
+
+/* FIX DEFINITIVO: uma única página visível durante a navegação.
+   Anima apenas a entrada, sem fade ou animação de saída concorrente. */
+.app-page.is-leaving {
+  animation: none !important;
+  display: none !important;
+}
+.app-page.is-entering {
+  position: relative !important;
+  z-index: 1;
+  animation: ssPageEnterOnly 180ms cubic-bezier(.2,.7,.25,1) both !important;
+  will-change: transform;
+}
+@keyframes ssPageEnterOnly {
+  from { transform: translate3d(0,6px,0); }
+  to   { transform: translate3d(0,0,0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-page.is-entering { animation: none !important; }
+}
