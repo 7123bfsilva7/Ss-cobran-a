@@ -1693,3 +1693,17 @@ body::after {
   .app-shell { padding-bottom:calc(108px + env(safe-area-inset-bottom)); }
   .topbar { padding-top:calc(22px + env(safe-area-inset-top)); }
 }
+
+
+/* Ajuste de enquadramento: liberar o rosto acima do cabeçalho */
+@media (max-width: 600px) {
+  body::before {
+    background-position: center top, center 74px !important;
+    background-size: cover, auto 112vh !important;
+  }
+  .topbar {
+    background: linear-gradient(100deg,rgba(4,24,44,.58),rgba(5,30,52,.38)) !important;
+    backdrop-filter: blur(5px) !important;
+    -webkit-backdrop-filter: blur(5px) !important;
+  }
+}
