@@ -206,40 +206,99 @@ $("logout")?.addEventListener("click", async () => {
    PERFIL
 ===================================================== */
 
+function renderProfile() {
+  if (!currentUser) return;
+  $("profileEmail").textContent = currentUser.email || "";
+  $("profileName").value = currentUser.user_metadata?.name || "";
+  const avatar = currentUser.user_metadata?.avatar_url || "";
+  const image = $("profileAvatar");
+  const fallback = $("profileAvatarFallback");
+  if (image && fallback) {
+    if (avatar) {
+      image.src = avatar;
+      image.classList.remove("hidden");
+      fallback.classList.add("hidden");
+    } else {
+      image.removeAttribute("src");
+      image.classList.add("hidden");
+      fallback.textContent = (currentUser.user_metadata?.name || currentUser.email || "SS").slice(0, 2).toUpperCase();
+      fallback.classList.remove("hidden");
+    }
+  }
+}
+
 $("profileButton")?.addEventListener("click", () => {
-  const panel = $("profilePanel");
-  if (!panel) return;
+  renderProfile();
+  openPage("profile");
+});
 
-  panel.classList.toggle("hidden");
+let pendingProfileAvatar = "";
 
-  if (!panel.classList.contains("hidden")) {
-    if ($("profileEmail")) {
-      $("profileEmail").textContent = currentUser?.email || "";
-    }
+$("profilePhotoInput")?.addEventListener("change", async event => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  if (!file.type.startsWith("image/")) {
+    msg("passkeyProfileMsg", "Escolha um arquivo de imagem.");
+    return;
+  }
 
-    if ($("profileName")) {
-      $("profileName").value =
-        currentUser?.user_metadata?.name || "";
-    }
+  try {
+    const source = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+    const image = new Image();
+    image.src = source;
+    await new Promise((resolve, reject) => {
+      image.onload = resolve;
+      image.onerror = reject;
+    });
+
+    const size = 256;
+    const canvas = document.createElement("canvas");
+    canvas.width = size;
+    canvas.height = size;
+    const context = canvas.getContext("2d");
+    const crop = Math.min(image.width, image.height);
+    const sx = (image.width - crop) / 2;
+    const sy = (image.height - crop) / 2;
+    context.drawImage(image, sx, sy, crop, crop, 0, 0, size, size);
+    pendingProfileAvatar = canvas.toDataURL("image/jpeg", 0.68);
+
+    $("profileAvatar").src = pendingProfileAvatar;
+    $("profileAvatar").classList.remove("hidden");
+    $("profileAvatarFallback").classList.add("hidden");
+    msg("passkeyProfileMsg", "Foto selecionada. Toque em Salvar perfil para guardar.");
+  } catch (error) {
+    console.error("Erro ao preparar foto:", error);
+    msg("passkeyProfileMsg", "Não foi possível abrir essa imagem. Tente outra foto.");
   }
 });
 
 $("saveProfile")?.addEventListener("click", async () => {
   if (!currentUser) return;
+  const name = $("profileName")?.value.trim() || "";
+  const metadata = { name };
+  if (pendingProfileAvatar) metadata.avatar_url = pendingProfileAvatar;
 
-  const name = $("profileName")?.value.trim();
+  const button = $("saveProfile");
+  button.disabled = true;
+  msg("passkeyProfileMsg", "Salvando perfil...");
 
-  const { data, error } = await db.auth.updateUser({
-    data: { name }
-  });
+  const { data, error } = await db.auth.updateUser({ data: metadata });
+  button.disabled = false;
 
   if (error) {
-    alert("Erro ao atualizar perfil: " + error.message);
+    msg("passkeyProfileMsg", "Erro ao salvar perfil: " + error.message);
     return;
   }
 
   currentUser = data.user;
-  alert("Perfil atualizado.");
+  pendingProfileAvatar = "";
+  renderProfile();
+  msg("passkeyProfileMsg", "Perfil atualizado com sucesso.");
 });
 
 $("changePassword")?.addEventListener("click", async () => {
@@ -1177,7 +1236,7 @@ function openPage(page) {
     button.classList.toggle("active", button.dataset.page === page);
   });
 
-  showElement("profilePanel", false);
+  if (page === "profile") renderProfile();
   window.scrollTo(0, 0);
 }
 
