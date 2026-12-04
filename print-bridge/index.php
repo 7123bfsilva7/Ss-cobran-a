@@ -5,6 +5,7 @@ header('Cache-Control: no-store');
 
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+$jobsDir = rtrim((string)(getenv('PRINT_JOBS_DIR') ?: '/var/lib/ss-cobrancas-print/jobs'), '/');
 
 function jsonResponse(int $status, array $data): never {
   http_response_code($status);
@@ -14,7 +15,7 @@ function jsonResponse(int $status, array $data): never {
 }
 
 if ($path === '/health') {
-  header('Content-Type: application/json');
+  header('Content-Type: application/json; charset=utf-8');
   echo json_encode(['ok' => true, 'service' => 'SS Cobranças Print Bridge']);
   exit;
 }
@@ -26,6 +27,7 @@ if ($method === 'POST' && $path === '/upload') {
   if (!$supabaseUrl || !$anonKey || !preg_match('/^Bearer\s+(.+)$/i', $auth, $m)) {
     jsonResponse(401, ['error' => 'Sessão não autenticada.']);
   }
+
   $jwt = $m[1];
   $ch = curl_init($supabaseUrl . '/auth/v1/user');
   curl_setopt_array($ch, [
@@ -37,7 +39,9 @@ if ($method === 'POST' && $path === '/upload') {
   $userCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
   curl_close($ch);
   $user = json_decode((string)$userBody, true);
-  if ($userCode !== 200 || empty($user['id'])) jsonResponse(401, ['error' => 'Sessão Supabase inválida ou expirada.']);
+  if ($userCode !== 200 || empty($user['id'])) {
+    jsonResponse(401, ['error' => 'Sessão Supabase inválida ou expirada.']);
+  }
 
   $contentType = strtolower(trim(explode(';', $_SERVER['CONTENT_TYPE'] ?? '')[0]));
   if ($contentType !== 'image/png') jsonResponse(415, ['error' => 'Envie o recibo em PNG.']);
@@ -45,16 +49,23 @@ if ($method === 'POST' && $path === '/upload') {
   if ($png === false || strlen($png) < 100 || strlen($png) > 5 * 1024 * 1024 || substr($png, 0, 8) !== "\x89PNG\r\n\x1a\n") {
     jsonResponse(400, ['error' => 'Imagem PNG inválida ou acima de 5 MB.']);
   }
+
+  if (!is_dir($jobsDir) && !@mkdir($jobsDir, 0700, true) && !is_dir($jobsDir)) {
+    jsonResponse(503, ['error' => 'Não foi possível preparar o armazenamento temporário.']);
+  }
+  if (!is_writable($jobsDir)) jsonResponse(503, ['error' => 'Armazenamento temporário indisponível.']);
+
   $id = bin2hex(random_bytes(20));
   $token = bin2hex(random_bytes(24));
   $record = ['owner' => $user['id'], 'token_hash' => hash('sha256', $token), 'expires' => time() + 900];
-  $dir = __DIR__ . '/jobs';
-  if (!is_dir($dir) || !is_writable($dir)) jsonResponse(503, ['error' => 'Armazenamento temporário indisponível.']);
-  if (file_put_contents($dir . '/' . $id . '.png', $png, LOCK_EX) === false ||
-      file_put_contents($dir . '/' . $id . '.json', json_encode($record), LOCK_EX) === false) {
+  if (file_put_contents($jobsDir . '/' . $id . '.png', $png, LOCK_EX) === false ||
+      file_put_contents($jobsDir . '/' . $id . '.json', json_encode($record), LOCK_EX) === false) {
+    @unlink($jobsDir . '/' . $id . '.png');
+    @unlink($jobsDir . '/' . $id . '.json');
     jsonResponse(500, ['error' => 'Não foi possível salvar o recibo temporário.']);
   }
-  foreach (glob($dir . '/*.json') ?: [] as $metaFile) {
+
+  foreach (glob($jobsDir . '/*.json') ?: [] as $metaFile) {
     $meta = json_decode((string)@file_get_contents($metaFile), true);
     if (!$meta || ($meta['expires'] ?? 0) < time()) {
       $base = substr($metaFile, 0, -5);
@@ -62,6 +73,7 @@ if ($method === 'POST' && $path === '/upload') {
       @unlink($base . '.png');
     }
   }
+
   $baseUrl = rtrim((string)getenv('PUBLIC_BASE_URL'), '/');
   if (!$baseUrl) $baseUrl = 'https://' . ($_SERVER['HTTP_HOST'] ?? '');
   jsonResponse(200, ['url' => $baseUrl . '/image/' . $id . '?token=' . $token, 'expires_in' => 900]);
@@ -69,14 +81,15 @@ if ($method === 'POST' && $path === '/upload') {
 
 if ($method === 'GET' && preg_match('#^/image/([a-f0-9]{40})$#', $path, $m)) {
   $id = $m[1];
-  $metaPath = __DIR__ . '/jobs/' . $id . '.json';
-  $pngPath = __DIR__ . '/jobs/' . $id . '.png';
+  $metaPath = $jobsDir . '/' . $id . '.json';
+  $pngPath = $jobsDir . '/' . $id . '.png';
   $meta = is_file($metaPath) ? json_decode((string)file_get_contents($metaPath), true) : null;
   $token = (string)($_GET['token'] ?? '');
   if (!$meta || ($meta['expires'] ?? 0) < time() ||
       !hash_equals((string)($meta['token_hash'] ?? ''), hash('sha256', $token)) ||
       !is_file($pngPath)) {
-    http_response_code(404); exit;
+    http_response_code(404);
+    exit;
   }
   header('Content-Type: image/png');
   header('Content-Length: ' . filesize($pngPath));
@@ -84,4 +97,5 @@ if ($method === 'GET' && preg_match('#^/image/([a-f0-9]{40})$#', $path, $m)) {
   readfile($pngPath);
   exit;
 }
+
 jsonResponse(404, ['error' => 'Rota não encontrada.']);
