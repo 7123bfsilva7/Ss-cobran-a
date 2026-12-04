@@ -225,9 +225,29 @@
           </div>
         </div>
 
-        <button id="showNoteForm" class="primary-btn" type="button">
-          + Nova nota
-        </button>
+        <div class="notes-actions">
+          <button id="showNoteForm" class="primary-btn" type="button">
+            + Nova nota
+          </button>
+          <button id="exportNotesPdf" class="secondary-btn report-btn" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M9 13h8M9 17h6"/></svg>
+            Relatório PDF
+          </button>
+        </div>
+        <section class="panel report-panel" aria-label="Filtros do relatório">
+          <div class="report-panel-title">
+            <div><span class="eyebrow">RELATÓRIO</span><h3>Exportar cobranças</h3></div>
+            <span class="report-mark">PDF</span>
+          </div>
+          <div class="report-date-grid">
+            <label for="reportStartDate">Vencimento de</label>
+            <input id="reportStartDate" type="date">
+            <label for="reportEndDate">Até</label>
+            <input id="reportEndDate" type="date">
+          </div>
+          <p class="report-help">O PDF separa Rebotes, Recebidos e Vencidos. Parcelas pendentes ou futuras não entram nesses três grupos.</p>
+          <p id="reportMessage" class="message" aria-live="polite"></p>
+        </section>
 
         <form id="noteForm" class="panel hidden">
           <h3>Cadastrar nota</h3>
