@@ -386,7 +386,7 @@ function ensureTodayPage() {
         <small id="todayPageCount">0 notas</small>
       </div>
 
-      <div id="todayList"></div>
+      <div id="todayPageList" class="list-container"></div>
     `;
 
     $("app")?.appendChild(page);
@@ -402,7 +402,7 @@ function ensureTodayPage() {
 function renderToday() {
   ensureTodayPage();
 
-  const container = $("todayList");
+  const container = $("todayPageList");
   if (!container) return;
 
   const items = allInstallments()
@@ -1036,12 +1036,41 @@ function showCalendarDay(date, updateButtons = true) {
   );
 
   summary.innerHTML = `
-    <div>
-      <small>Vencimentos em ${dateBR(date)}</small>
-      <strong>${brl(total)}</strong>
-      <span>${items.length} ${items.length === 1 ? "nota pendente" : "notas pendentes"}</span>
+    <div class="calendar-selection-heading">
+      <div>
+        <small>Vencimentos em ${dateBR(date)}</small>
+        <strong>${brl(total)}</strong>
+        <span>${items.length} ${items.length === 1 ? "nota pendente" : "notas pendentes"}</span>
+      </div>
+    </div>
+    <div class="list-container calendar-charge-list">
+      ${items.map(item => `
+        <article class="client calendar-charge">
+          <div class="client-heading">
+            <h3>${esc(item.customer.name)}</h3>
+            <strong>${brl(item.amount)}</strong>
+          </div>
+          <p>Parcela ${item.installment_number} de ${item.installment_count}</p>
+          ${item.customer.phone ? `
+            <a class="secondary-btn" target="_blank" rel="noopener"
+              href="https://wa.me/55${String(item.customer.phone).replace(/\\D/g, "")}">
+              WhatsApp
+            </a>
+          ` : ""}
+          <button type="button" data-pay="${item.id}" data-status="${item.status}">
+            Marcar como recebida
+          </button>
+        </article>
+      `).join("") || `
+        <div class="empty-state">
+          <p>Nenhuma cobrança pendente nesta data.</p>
+        </div>
+      `}
     </div>
   `;
+  summary.querySelectorAll("[data-pay]").forEach(button => {
+    button.addEventListener("click", () => togglePayment(button));
+  });
 }
 
 /* =====================================================
