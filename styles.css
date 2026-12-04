@@ -1960,3 +1960,16 @@ button:active, .calendar-day:active {
     padding-top: 190px !important;
   }
 }
+
+
+/* AJUSTE DE TROCA DE PÁGINAS: remove o flash de opacidade e blur */
+.app-page {
+  animation: ssPageSwitch .16s ease-out both !important;
+  opacity: 1 !important;
+  filter: none !important;
+}
+
+@keyframes ssPageSwitch {
+  from { transform: translateY(4px); }
+  to { transform: translateY(0); }
+}
