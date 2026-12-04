@@ -1151,6 +1151,38 @@ async function sendThermalReceiptToPractiPrint({
   return file;
 }
 
+
+function showReceiptShareFallback(blob, fileName, status, output) {
+  const url = output.URL.createObjectURL(blob);
+  const actions = output.document.createElement("div");
+  actions.className = "actions";
+  const shareButton = output.document.createElement("button");
+  shareButton.type = "button";
+  shareButton.textContent = "Enviar para impressora";
+  shareButton.addEventListener("click", async () => {
+    const file = new File([blob], fileName, { type: "application/pdf" });
+    try {
+      if (output.navigator.share &&
+          (!output.navigator.canShare || output.navigator.canShare({ files: [file] }))) {
+        await output.navigator.share({ files: [file], title: "Recibo SS Variedades" });
+        status.textContent = "Recibo enviado. Conclua a impressão no BR RawPrinter.";
+      } else {
+        output.location.href = url;
+        status.textContent = "Abra o PDF e use Compartilhar > BR RawPrinter.";
+      }
+    } catch (error) {
+      if (error.name !== "AbortError") status.textContent = "Não foi possível compartilhar o PDF.";
+    }
+  });
+  const openLink = output.document.createElement("a");
+  openLink.href = url;
+  openLink.download = fileName;
+  openLink.textContent = "Abrir PDF";
+  actions.append(shareButton, openLink);
+  output.document.querySelector("main").appendChild(actions);
+  status.textContent = "Use Enviar para impressora para continuar.";
+}
+
 function generateThermalReceipt(customerId) {
   const customer = records.find(item => item.id === customerId);
   if (!customer) return;
@@ -1308,54 +1340,36 @@ function generateThermalReceipt(customerId) {
       center("Nao e cupom fiscal nem comprovante", 6);
       center("de pagamento realizado ou quitacao.", 6);
       const blob = doc.output("blob");
-      const url = output.URL.createObjectURL(blob);
-      const actions = output.document.createElement("div");
-      actions.className = "actions";
-      const openLink = output.document.createElement("a");
-      openLink.href = url; openLink.target = "_blank"; openLink.download = fileName;
-      openLink.textContent = "Abrir recibo PDF";
-      const shareButton = output.document.createElement("button");
-      shareButton.type = "button"; shareButton.textContent = "Compartilhar PDF";
-      const printButton = output.document.createElement("button");
-      printButton.type = "button";
-      printButton.textContent = "Abrir recibo para impressão 58 mm";
-      actions.append(openLink, shareButton, printButton);
-      output.document.querySelector("main").appendChild(actions);
+      const file = new File([blob], fileName, {
+        type: "application/pdf",
+        lastModified: Date.now()
+      });
 
-      printButton.textContent = "Enviar PDF para impressora térmica";
-      printButton.addEventListener("click", async () => {
-        const file = new File([blob], fileName, { type: "application/pdf", lastModified: Date.now() });
-        try {
-          if (output.navigator.share &&
-              (!output.navigator.canShare || output.navigator.canShare({ files: [file] }))) {
-            await output.navigator.share({
-              files: [file],
-              title: "Recibo SS Variedades",
-              text: "Selecione BR RawPrinter ou outro aplicativo de impressão térmica."
-            });
-            status.textContent = "Recibo enviado ao menu de compartilhamento do iPhone.";
+      // Abre o compartilhamento nativo imediatamente após gerar o PDF,
+      // aproveitando o toque em "Gerar recibo assinado" como gesto do usuário.
+      const canShareFile = output.navigator.share &&
+        (!output.navigator.canShare || output.navigator.canShare({ files: [file] }));
+
+      if (canShareFile) {
+        status.textContent = "Abrindo os aplicativos de impressão…";
+        const shareRequest = output.navigator.share({
+          files: [file],
+          title: "Recibo SS Variedades",
+          text: "Enviar recibo para impressão térmica 58 mm."
+        });
+        Promise.resolve(shareRequest).then(() => {
+          status.textContent = "Recibo enviado. Conclua a impressão no BR RawPrinter.";
+        }).catch(error => {
+          if (error.name === "AbortError") {
+            status.textContent = "Compartilhamento cancelado. Toque em Enviar para impressora para tentar novamente.";
           } else {
-            status.textContent = "Este navegador não libera o compartilhamento direto. Abra o PDF e use Compartilhar > BR RawPrinter.";
-            output.location.href = url;
+            console.error("Erro ao compartilhar recibo:", error);
+            showReceiptShareFallback(blob, fileName, status, output);
           }
-        } catch (error) {
-          if (error.name !== "AbortError") {
-            console.error("Erro ao compartilhar recibo para impressão:", error);
-            status.textContent = "Não foi possível abrir o compartilhamento. Use Abrir recibo PDF e compartilhe pelo iPhone.";
-          }
-        }
-      });
-      shareButton.addEventListener("click", async () => {
-        try {
-          const file = new File([blob], fileName, { type: "application/pdf" });
-          if (output.navigator.share && (!output.navigator.canShare || output.navigator.canShare({ files: [file] }))) {
-            await output.navigator.share({ files: [file], title: "Recibo SS Variedades" });
-          } else output.location.href = url;
-        } catch (error) {
-          if (error.name !== "AbortError") status.textContent = "Não foi possível compartilhar. Use Abrir recibo PDF.";
-        }
-      });
-      status.textContent = "Recibo assinado gerado. Abra ou compartilhe o PDF para imprimir.";
+        });
+      } else {
+        showReceiptShareFallback(blob, fileName, status, output);
+      }
       canvas.style.display = "none";
       output.document.getElementById("clearSignature").style.display = "none";
       confirmButton.style.display = "none";
