@@ -67,7 +67,10 @@ if ($method === 'POST' && $path === '/upload') {
     $upload = $_FILES['receipt'] ?? null;
     if (!is_array($upload) || ($upload['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK ||
         empty($upload['tmp_name']) || !is_uploaded_file($upload['tmp_name'])) {
-      jsonResponse(400, ['error' => 'O envio multipart não recebeu o arquivo do recibo.', 'upload_error' => $upload['error'] ?? UPLOAD_ERR_NO_FILE]);
+      error_log('PRINT_UPLOAD multipart_failure content_length=' . ($_SERVER['CONTENT_LENGTH'] ?? 'na') .
+        ' post_max=' . ini_get('post_max_size') . ' upload_max=' . ini_get('upload_max_filesize') .
+        ' files=' . json_encode(array_map(static fn($f) => ['error'=>$f['error'] ?? null,'size'=>$f['size'] ?? null], $_FILES)));
+      jsonResponse(400, ['error' => 'O envio multipart não recebeu o arquivo do recibo.', 'upload_error' => $upload['error'] ?? UPLOAD_ERR_NO_FILE, 'content_length' => (int)($_SERVER['CONTENT_LENGTH'] ?? 0), 'post_max_size' => ini_get('post_max_size'), 'upload_max_filesize' => ini_get('upload_max_filesize')]);
     }
     $png = file_get_contents($upload['tmp_name']);
   } elseif ($contentType === 'image/png') {
@@ -78,7 +81,8 @@ if ($method === 'POST' && $path === '/upload') {
   $pngLength = is_string($png) ? strlen($png) : 0;
   $pngSignatureOk = $pngLength >= 8 && substr($png, 0, 8) === hex2bin('89504e470d0a1a0a');
   if (!is_string($png) || $pngLength < 8 || $pngLength > 20 * 1024 * 1024) {
-    jsonResponse(400, ['error' => 'Imagem vazia ou acima de 20 MB.', 'received_bytes' => $pngLength, 'content_type' => $contentType]);
+    error_log('PRINT_UPLOAD invalid_length bytes=' . $pngLength . ' content_type=' . $contentType . ' content_length=' . ($_SERVER['CONTENT_LENGTH'] ?? 'na'));
+    jsonResponse(400, ['error' => 'Imagem vazia ou acima de 20 MB.', 'received_bytes' => $pngLength, 'content_type' => $contentType, 'content_length' => (int)($_SERVER['CONTENT_LENGTH'] ?? 0)]);
   }
   if (!$pngSignatureOk || @getimagesizefromstring($png) === false) {
     jsonResponse(415, ['error' => 'O arquivo recebido não é uma imagem PNG válida.', 'received_bytes' => $pngLength, 'first_bytes_hex' => bin2hex(substr($png, 0, 12))]);
