@@ -906,7 +906,7 @@ small{color:#555;line-height:1.4}
     try {
       const jsPDF = output.jspdf?.jsPDF;
       if (!jsPDF) throw new Error("A biblioteca de PDF não carregou. Verifique sua conexão.");
-      const height = Math.max(145, 118 + installments.length * 5);
+      const height = Math.max(190, 175 + installments.length * 8);
       const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: [58, height] });
       const x = 5;
       const width = 48;
@@ -949,16 +949,25 @@ small{color:#555;line-height:1.4}
       line();
       left("CREDOR: ", creditor);
       left("CNPJ: ", cnpj);
-      left("LOCAL: ", "Santo Antonio do Monte - MG");
-      y += 5;
+      left("LOCAL DE PAGAMENTO: ", "Santo Antonio do Monte - MG");
+      left("PIX (TELEFONE): ", "37 99870-9378", true);
+      y += 3;
+      line();
+      center("DECLARACAO DE COMPROMISSO", 7, true);
+      doc.setFont("courier", "normal");
+      doc.setFontSize(6.5);
+      const commitment = "Declaro que reconheco o valor acima como compromisso financeiro referente as compras e parcelas discriminadas neste documento, comprometendo-me a realizar o pagamento ate o vencimento indicado. Estou ciente de que este documento registra o compromisso assumido e nao representa comprovante de pagamento ou quitacao.";
+      const commitmentLines = doc.splitTextToSize(commitment, width);
+      doc.text(commitmentLines, x, y);
+      y += commitmentLines.length * 2.9 + 5;
       center("ASSINATURA DO CLIENTE", 7, true);
       y += 12;
       doc.setLineWidth(0.2);
       doc.line(8, y, 50, y);
       y += 5;
-      center("Documento particular informativo.", 6);
+      center("Documento particular de compromisso.", 6);
       center("Nao e cupom fiscal nem comprovante", 6);
-      center("de pagamento realizado.", 6);
+      center("de pagamento realizado ou quitacao.", 6);
 
       const blob = doc.output("blob");
       const url = output.URL.createObjectURL(blob);
