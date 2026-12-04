@@ -65,8 +65,8 @@ if ($method === 'POST' && $path === '/upload') {
   $contentType = strtolower(trim(explode(';', $_SERVER['CONTENT_TYPE'] ?? '')[0]));
   if ($contentType !== 'image/png') jsonResponse(415, ['error' => 'Envie o recibo em PNG.']);
   $png = file_get_contents('php://input');
-  if ($png === false || strlen($png) < 100 || strlen($png) > 5 * 1024 * 1024 || substr($png, 0, 8) !== "\x89PNG\r\n\x1a\n") {
-    jsonResponse(400, ['error' => 'Imagem PNG inválida ou acima de 5 MB.']);
+  if ($png === false || strlen($png) < 100 || strlen($png) > 20 * 1024 * 1024 || substr($png, 0, 8) !== "\x89PNG\r\n\x1a\n") {
+    jsonResponse(400, ['error' => 'Imagem PNG inválida ou acima de 20 MB.']);
   }
 
   if (!is_dir($jobsDir) && !@mkdir($jobsDir, 0700, true) && !is_dir($jobsDir)) {
