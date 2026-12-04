@@ -68,7 +68,8 @@ if ($method === 'POST' && $path === '/upload') {
     $payload = json_decode((string)$rawBody, true);
     $dataUrl = is_array($payload) ? (string)($payload['image'] ?? '') : '';
     if (!preg_match('#^data:image/png;base64,([A-Za-z0-9+/=]+)$#', $dataUrl, $matches)) {
-      jsonResponse(400, ['error' => 'O servidor não recebeu uma imagem PNG em base64.', 'body_bytes' => strlen((string)$rawBody), 'json_error' => json_last_error_msg()]);
+      error_log('PRINT_UPLOAD json_rejected body_bytes=' . strlen((string)$rawBody) . ' json_error=' . json_last_error_msg() . ' prefix=' . substr((string)$rawBody, 0, 100));
+      jsonResponse(400, ['error' => 'JSON recebido sem data URL PNG válida.', 'body_bytes' => strlen((string)$rawBody), 'json_error' => json_last_error_msg(), 'image_prefix' => substr($dataUrl, 0, 40)]);
     }
     $png = base64_decode($matches[1], true);
     if (!is_string($png)) jsonResponse(400, ['error' => 'Não foi possível decodificar a imagem enviada.']);
@@ -91,6 +92,7 @@ if ($method === 'POST' && $path === '/upload') {
     jsonResponse(400, ['error' => 'Imagem vazia ou acima de 20 MB.', 'received_bytes' => $pngLength, 'content_type' => $contentType, 'content_length' => (int)($_SERVER['CONTENT_LENGTH'] ?? 0)]);
   }
   if (!$pngSignatureOk || @getimagesizefromstring($png) === false) {
+    error_log('PRINT_UPLOAD png_invalid bytes=' . $pngLength . ' signature=' . ($pngSignatureOk ? 'ok' : 'bad') . ' first=' . bin2hex(substr($png, 0, 12)));
     jsonResponse(415, ['error' => 'O arquivo recebido não é uma imagem PNG válida.', 'received_bytes' => $pngLength, 'first_bytes_hex' => bin2hex(substr($png, 0, 12))]);
   }
 
