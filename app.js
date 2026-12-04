@@ -1077,32 +1077,66 @@ function showCalendarDay(date, updateButtons = true) {
    NAVEGAÇÃO
 ===================================================== */
 
+let pageTransitionToken = 0;
+
 function openPage(page) {
   if (page === "today") {
     ensureTodayPage();
     renderToday();
   }
 
-  document.querySelectorAll(".app-page").forEach(section => {
-    section.classList.toggle(
-      "hidden",
-      section.id !== `page-${page}`
-    );
+  const target = document.getElementById(`page-${page}`);
+  if (!target) return;
+
+  // Durante uma troca rápida, considera como página atual a última que começou a entrar.
+  const pages = [...document.querySelectorAll(".app-page")];
+  const current = document.querySelector(".app-page.is-entering") ||
+    document.querySelector(".app-page:not(.hidden)");
+
+  // Cancela qualquer transição anterior sem deixar páginas sobrepostas.
+  const token = ++pageTransitionToken;
+  pages.forEach(section => {
+    section.classList.remove("is-entering", "is-leaving");
+    if (section !== current && section !== target) {
+      section.classList.add("hidden");
+    }
   });
 
+  if (current === target) {
+    target.classList.remove("hidden");
+  } else {
+    target.classList.remove("hidden");
+
+    if (current) {
+      current.classList.add("is-leaving");
+    }
+
+    // Força o estado inicial antes de iniciar a animação de entrada.
+    void target.offsetWidth;
+    target.classList.add("is-entering");
+
+    const finishTransition = () => {
+      if (token !== pageTransitionToken) return;
+      if (current && current !== target) {
+        current.classList.add("hidden");
+        current.classList.remove("is-leaving");
+      }
+      target.classList.remove("is-entering");
+    };
+
+    target.addEventListener("animationend", finishTransition, { once: true });
+    // Fallback para navegadores que não disparem animationend.
+    window.setTimeout(finishTransition, 320);
+  }
+
   document.querySelectorAll("[data-page]").forEach(button => {
-    button.classList.toggle(
-      "active",
-      button.dataset.page === page
-    );
+    button.classList.toggle("active", button.dataset.page === page);
   });
 
   showElement("profilePanel", false);
 
-  window.scrollTo({
-    top: 0,
-    behavior: "smooth"
-  });
+  // Evita a rolagem suave competir com a animação da troca de tela.
+  window.scrollTo(0, 0);
 }
 
 document.querySelectorAll("[data-page]").forEach(button => {
