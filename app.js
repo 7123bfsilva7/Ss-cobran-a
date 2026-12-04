@@ -980,6 +980,151 @@ function generateCustomerPromissoryNote(customerId) {
 }
 
 
+
+/* =====================================================
+   IMPRESSÃO TÉRMICA VIA PRACTIPRINT — 58 MM
+===================================================== */
+async function sendThermalReceiptToPractiPrint({
+  customer, installments, total, dueDate, issued,
+  signatureDateTime, documentId, signatureData, status
+}) {
+  if (!db || !currentUser) throw new Error("Entre novamente no aplicativo para imprimir.");
+  if (!db.storage) throw new Error("O armazenamento do Supabase não está disponível.");
+
+  const width = 384;
+  const padding = 24;
+  const contentWidth = width - padding * 2;
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d");
+  const rows = [];
+  const add = (text, size = 19, bold = false, align = "left", gap = 8) => {
+    ctx.font = `${bold ? "bold " : ""}${size}px Arial`;
+    const words = String(text ?? "").split(/\s+/);
+    let line = "";
+    const lines = [];
+    for (const word of words) {
+      const test = line ? line + " " + word : word;
+      if (ctx.measureText(test).width > contentWidth && line) {
+        lines.push(line);
+        line = word;
+      } else line = test;
+    }
+    if (line) lines.push(line);
+    lines.forEach(value => rows.push({ value, size, bold, align, gap: 2 }));
+    rows.push({ spacer: gap });
+  };
+  const rule = () => { rows.push({ rule: true, spacer: 12 }); };
+  add("SS VARIEDADES", 27, true, "center", 4);
+  add("RECIBO DE COMPROMISSO", 18, true, "center", 1);
+  add("DE PAGAMENTO", 18, true, "center", 12);
+  rule();
+  add("CLIENTE: " + (customer.name || "—"), 18, true);
+  add("CPF: " + (customer.cpf || "Não informado"), 17);
+  add("TELEFONE: " + (customer.phone || "Não informado"), 17,  false, "left", 10);
+  rule();
+  add("VALOR TOTAL: " + brl(total), 19, true);
+  add("VENCIMENTO FINAL: " + dateBR(dueDate), 18, true);
+  add("EMISSÃO: " + dateBR(issued), 17, false, "left", 10);
+  rule();
+  add("PARCELAS", 18, true, "center", 7);
+  installments.slice().sort((a,b) => String(a.due_date).localeCompare(String(b.due_date)))
+    .forEach(item => add(
+      String(item.installment_number || "—") + "/" +
+      String(item.installment_count || "—") + "  " +
+      dateBR(item.due_date) + "  " + brl(item.amount), 16, false, "left", 5
+    ));
+  rule();
+  add("CREDOR: Bruno Henrique Alves da Silva Filho", 16);
+  add("CNPJ: 46.983.352/0001-05", 16);
+  add("LOCAL DE PAGAMENTO: Santo Antonio do Monte - MG", 16);
+  add("PIX (TELEFONE): 37 99870-9378", 17, true, "left", 10);
+  rule();
+  add("DECLARAÇÃO DE COMPROMISSO", 16, true, "center", 6);
+  add("Declaro que conferi os dados, reconheço o valor acima como compromisso financeiro referente às compras e parcelas discriminadas e me comprometo a realizar o pagamento até os vencimentos indicados. A assinatura abaixo representa minha concordância com este registro.", 15, false, "left", 10);
+  add("ASSINATURA ELETRÔNICA (IMAGEM)", 15, true, "center", 6);
+
+  let signatureImage = null;
+  if (signatureData) {
+    signatureImage = new Image();
+    signatureImage.src = signatureData;
+    await new Promise((resolve, reject) => {
+      signatureImage.onload = resolve;
+      signatureImage.onerror = reject;
+    });
+    rows.push({ signature: true, spacer: 10 });
+  }
+  rows.push({ value: "Assinado por: " + (customer.name || "Cliente"), size: 14, align: "left", gap: 2 });
+  rows.push({ value: "Data/hora: " + signatureDateTime, size: 14, align: "left", gap: 2 });
+  rows.push({ value: "ID: " + documentId, size: 14, align: "left", gap: 10 });
+  add("Documento particular de compromisso.", 13, false, "center", 2);
+  add("Não é cupom fiscal nem comprovante de pagamento realizado ou quitação.", 13, false, "center", 2);
+
+  let height = 24;
+  rows.forEach(row => {
+    if (row.rule) height += row.spacer + 1;
+    else if (row.signature) height += 112 + row.spacer;
+    else if (row.spacer !== undefined && !row.value) height += row.spacer;
+    else if (row.value) height += row.size * 1.35 + (row.gap || 0);
+  });
+  canvas.width = width;
+  canvas.height = Math.ceil(height + 24);
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = "#111";
+  let y = 16;
+  rows.forEach(row => {
+    if (row.rule) {
+      y += row.spacer;
+      ctx.strokeStyle = "#111";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(padding, y);
+      ctx.lineTo(width - padding, y);
+      ctx.stroke();
+      y += 8;
+    } else if (row.signature) {
+      ctx.drawImage(signatureImage, padding + 24, y, contentWidth - 48, 88);
+      y += 88 + row.spacer;
+      ctx.beginPath();
+      ctx.moveTo(padding + 24, y);
+      ctx.lineTo(width - padding - 24, y);
+      ctx.stroke();
+      y += 8;
+    } else if (row.value) {
+      ctx.font = `${row.bold ? "bold " : ""}${row.size}px Arial`;
+      ctx.textAlign = row.align || "left";
+      const x = row.align === "center" ? width / 2 : padding;
+      ctx.fillText(row.value, x, y + row.size);
+      y += row.size * 1.35 + (row.gap || 0);
+    } else {
+      y += row.spacer || 0;
+    }
+  });
+
+  const blob = await new Promise((resolve, reject) =>
+    canvas.toBlob(value => value ? resolve(value) : reject(new Error("Não foi possível preparar a imagem do cupom.")), "image/png")
+  );
+  const safeId = String(documentId).replace(/[^a-zA-Z0-9_-]/g, "");
+  const filePath = `${currentUser.id}/${safeId}.png`;
+  status.textContent = "Enviando cupom para impressão…";
+  const { error: uploadError } = await db.storage
+    .from("thermal-print-jobs")
+    .upload(filePath, blob, { contentType: "image/png", upsert: true });
+  if (uploadError) throw uploadError;
+
+  const { data, error: urlError } = await db.storage
+    .from("thermal-print-jobs")
+    .createSignedUrl(filePath, 900);
+  if (urlError) throw urlError;
+
+  const returnUrl = window.location.origin + window.location.pathname;
+  const deepLink = "practiprint://print?url=" +
+    encodeURIComponent(data.signedUrl) +
+    "&format=58&return_url=" + encodeURIComponent(returnUrl);
+  status.textContent = "Abrindo PractiPrint…";
+  window.location.href = deepLink;
+}
+
 function generateThermalReceipt(customerId) {
   const customer = records.find(item => item.id === customerId);
   if (!customer) return;
@@ -1137,8 +1282,24 @@ function generateThermalReceipt(customerId) {
       openLink.textContent = "Abrir recibo PDF";
       const shareButton = output.document.createElement("button");
       shareButton.type = "button"; shareButton.textContent = "Compartilhar PDF";
-      actions.append(openLink, shareButton);
+      const printButton = output.document.createElement("button");
+      printButton.type = "button";
+      printButton.textContent = "Imprimir na térmica 58 mm";
+      actions.append(openLink, shareButton, printButton);
       output.document.querySelector("main").appendChild(actions);
+      printButton.addEventListener("click", async () => {
+        printButton.disabled = true;
+        try {
+          await sendThermalReceiptToPractiPrint({
+            customer, installments, total, dueDate, issued,
+            signatureDateTime, documentId, signatureData, status
+          });
+        } catch (error) {
+          console.error("Erro ao enviar para PractiPrint:", error);
+          status.textContent = "Falha na impressão: " + (error.message || "verifique a conexão e tente novamente.");
+          printButton.disabled = false;
+        }
+      });
       shareButton.addEventListener("click", async () => {
         try {
           const file = new File([blob], fileName, { type: "application/pdf" });
