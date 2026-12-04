@@ -1842,13 +1842,24 @@ function renderNotificationPreferences() {
 
     button.classList.toggle("active", enabled);
     button.setAttribute("aria-pressed", String(enabled));
-
     button.textContent = enabled ? "Ligado" : "Desligado";
 
     if (field !== "general_enabled") {
       button.disabled = !notificationPreferences.general_enabled;
     }
   });
+
+  // Mantém o resumo visível mesmo depois de sair e voltar à tela.
+  const status = $("notificationmsg");
+  if (status) {
+    const general = notificationPreferences.general_enabled;
+    const morning = general && notificationPreferences.morning_enabled;
+    const evening = general && notificationPreferences.evening_enabled;
+
+    status.textContent = general
+      ? `Lembretes ativados: Bom dia às 07:00 ${morning ? "✓" : "—"} | Boa noite às 18:00 ${evening ? "✓" : "—"}.`
+      : "Lembretes gerais desativados. Ative para receber os avisos programados.";
+  }
 }
 
 function notificationCacheKey() {
