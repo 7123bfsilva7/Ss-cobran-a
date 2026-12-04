@@ -2029,8 +2029,6 @@ function openPage(page) {
   });
 
   target.classList.remove("hidden");
-  void target.offsetWidth;
-  target.classList.add("is-entering");
 
   const finishTransition = () => {
     if (token !== pageTransitionToken) return;
@@ -2044,7 +2042,10 @@ function openPage(page) {
   };
 
   target.addEventListener("animationend", onEnterAnimationEnd);
-  window.setTimeout(finishTransition, 240);
+  window.requestAnimationFrame(() => {
+    if (token === pageTransitionToken) target.classList.add("is-entering");
+  });
+  window.setTimeout(finishTransition, 260);
 
   document.querySelectorAll("[data-page]").forEach(button => {
     button.classList.toggle("active", button.dataset.page === page);
