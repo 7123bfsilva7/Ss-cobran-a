@@ -1104,62 +1104,36 @@ async function sendThermalReceiptToPractiPrint({
   const blob = await new Promise((resolve, reject) =>
     canvas.toBlob(value => value ? resolve(value) : reject(new Error("Não foi possível preparar a imagem do cupom.")), "image/png")
   );
-  // Cada impressão usa um caminho exclusivo. Isso evita conflito de arquivo
-  // existente e dispensa permissões de UPDATE no Storage.
-  const printId = (window.crypto?.randomUUID?.() || (Date.now() + "-" + Math.random().toString(36).slice(2)));
-  const filePath = `${currentUser.id}/receipt-${printId}.png`;
-  status.textContent = "Enviando cupom para impressão…";
-  const { data: sessionData, error: sessionError } = await db.auth.getSession();
-  if (sessionError) throw new Error("Sessão: " + sessionError.message);
-  const accessToken = sessionData?.session?.access_token;
-  if (!accessToken) throw new Error("Sessão expirada. Entre novamente no aplicativo.");
-
-  // Upload exclusivamente pelo SDK oficial do Supabase.
-  const uploadFile = new File([blob], "recibo-termico.png", {
+  // Envia a imagem diretamente pelo compartilhamento nativo do iPhone.
+  // Não depende do Storage, de URL assinada ou de deep link não documentado.
+  const printFile = new File([blob], "SS-Cobrancas-recibo.png", {
     type: "image/png",
     lastModified: Date.now()
   });
-  const { data: uploaded, error: uploadError } = await db.storage
-    .from("thermal-print-jobs")
-    .upload(filePath, uploadFile, {
-      contentType: "image/png",
-      cacheControl: "900",
-      upsert: false
+
+  if (!navigator.share) {
+    throw new Error("Este navegador não oferece compartilhamento de arquivos. Abra o SS Cobranças no Safari do iPhone.");
+  }
+  if (navigator.canShare && !navigator.canShare({ files: [printFile] })) {
+    throw new Error("O iPhone não permite compartilhar esta imagem neste navegador. Tente abrir o aplicativo pelo Safari.");
+  }
+
+  status.textContent = "Escolha o PractiPrint na lista de compartilhamento…";
+  try {
+    await navigator.share({
+      files: [printFile],
+      title: "Recibo SS Cobranças",
+      text: "Recibo térmico 58 mm — SS Variedades"
     });
-
-  if (uploadError) {
-    console.error("Falha no upload térmico pelo SDK:", {
-      name: uploadError.name,
-      message: uploadError.message,
-      status: uploadError.status,
-      statusCode: uploadError.statusCode,
-      bucket: "thermal-print-jobs",
-      path: filePath,
-      fileSize: blob.size,
-      fileType: blob.type,
-      userId: currentUser.id
-    }, uploadError);
-    throw new Error(
-      "UPLOAD " + (uploadError.statusCode || uploadError.status || "ERRO") +
-      " | " + (uploadError.message || "O Storage recusou o arquivo.") +
-      " | " + Math.round(blob.size / 1024) + " KB"
-    );
+    status.textContent = "Imagem enviada ao menu de compartilhamento. Selecione o PractiPrint para imprimir.";
+  } catch (shareError) {
+    if (shareError?.name === "AbortError") {
+      status.textContent = "Compartilhamento cancelado.";
+      return;
+    }
+    console.error("Falha ao compartilhar recibo térmico:", shareError);
+    throw new Error("Não foi possível abrir o compartilhamento do iPhone: " + (shareError.message || "erro desconhecido"));
   }
-
-  const { data, error: urlError } = await db.storage
-    .from("thermal-print-jobs")
-    .createSignedUrl(uploaded.Key ? uploaded.Key.replace(/^thermal-print-jobs\//, "") : filePath, 900);
-  if (urlError) {
-    console.error("Falha ao criar link do cupom térmico:", urlError);
-    throw new Error("Imagem enviada, mas não foi possível gerar o link (" + (urlError.statusCode || urlError.status || "Storage") + "): " + (urlError.message || "tente novamente."));
-  }
-
-  const returnUrl = window.location.origin + window.location.pathname;
-  const deepLink = "practiprint://print?url=" +
-    encodeURIComponent(data.signedUrl) +
-    "&format=58&return_url=" + encodeURIComponent(returnUrl);
-  status.textContent = "Abrindo PractiPrint…";
-  window.location.href = deepLink;
 }
 
 function generateThermalReceipt(customerId) {
