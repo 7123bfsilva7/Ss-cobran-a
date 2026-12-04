@@ -1646,7 +1646,7 @@ th:nth-child(1){width:29%}th:nth-child(2){width:22%}th:nth-child(3){width:21%}th
 </style></head><body>
 <nav class="report-toolbar" aria-label="Ações do relatório">
   <a href="${returnUrl.replace(/&/g, "&amp;").replace(/"/g, "&quot;")}">← Voltar ao aplicativo</a>
-  <button class="export" type="button" onclick="window.print()">Exportar PDF</button>
+  <button class="export" id="reportPrintButton" type="button">Exportar PDF</button>
 </nav>
 <p class="report-tip">Para salvar no iPhone: toque em Exportar PDF; na tela de impressão, abra Compartilhar e escolha Salvar em Arquivos.</p>
 <header class="header"><div class="brand">SS VARIEDADES</div><h1>Relatório de cobranças</h1><div class="meta">SS Cobranças · Vencimentos: ${period}<br>Gerado em ${generatedAt}</div></header>
@@ -1663,7 +1663,30 @@ ${buildReportSection("Em aberto",groups.open,"open")}
 <div class="footer">Documento gerado pelo SS Cobranças · Total de registros: ${total}</div>
 </body></html>`);
   printWindow.document.close();
-  msg("reportMessage", "Relatório pronto. Use Exportar PDF; na impressão do iPhone, toque em Compartilhar e escolha Salvar em Arquivos.");
+
+  // Registra o evento após o documento estar carregado para Safari/iOS PWA.
+  const attachPrintAction = () => {
+    const button = printWindow.document.getElementById("reportPrintButton");
+    if (!button || button.dataset.bound === "1") return;
+    button.dataset.bound = "1";
+    button.addEventListener("click", () => {
+      try {
+        printWindow.focus();
+        if (typeof printWindow.print !== "function") {
+          throw new Error("A impressão não está disponível neste navegador.");
+        }
+        printWindow.print();
+      } catch (error) {
+        const tip = printWindow.document.querySelector(".report-tip");
+        if (tip) tip.textContent = "Não foi possível abrir a impressão nesta janela. Abra o relatório no Safari e tente Exportar PDF novamente.";
+        console.error("Falha ao exportar relatório:", error);
+      }
+    });
+  };
+  printWindow.addEventListener("load", attachPrintAction, { once: true });
+  attachPrintAction();
+  window.setTimeout(attachPrintAction, 300);
+  msg("reportMessage", "Relatório pronto. Toque em Exportar PDF para abrir a impressão.");
 }
 
 $("exportNotesPdf")?.addEventListener("click", () => openPage("report"));
