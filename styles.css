@@ -2156,3 +2156,29 @@ button:active, .calendar-day:active, .bottom-nav button:active {
 .profile-photo-input { position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; }
 .profile-photo-area small { color:var(--muted); text-align:center; }
 #page-profile { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+
+
+/* FILTROS DE NOTAS — somente Rebotes, Recebidos e Vencidos */
+.notes-filter-tabs {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:8px;
+  margin:14px 0 10px;
+}
+.notes-filter-tabs button {
+  min-width:0;
+  min-height:44px;
+  padding:9px 5px;
+  border-radius:12px;
+  border:1px solid rgba(255,220,160,.28);
+  background:rgba(8,30,50,.72);
+  color:#f5ead5;
+  font-size:13px;
+  font-weight:800;
+}
+.notes-filter-tabs button.active {
+  color:#172b40;
+  border-color:#f4d18b;
+  background:linear-gradient(110deg,#ffe39c,#d9a84f);
+  box-shadow:0 5px 16px rgba(220,155,51,.20);
+}
