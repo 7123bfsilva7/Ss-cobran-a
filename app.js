@@ -1635,8 +1635,8 @@ button{width:100%;min-height:48px;margin-top:12px;border:1px solid #111;backgrou
 <h2>Gerando relatório</h2><p id="pdfStatus">Preparando o documento…</p>
 <button id="pdfRetry" type="button" hidden>Tentar novamente</button>
 </main>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"><\\/script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.4/jspdf.plugin.autotable.min.js"><\\/script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.4/jspdf.plugin.autotable.min.js"></script>
 </body></html>`);
   pdfWindow.document.close();
 
