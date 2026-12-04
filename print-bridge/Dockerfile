@@ -1,6 +1,6 @@
 FROM php:8.3-apache
 RUN apt-get update && apt-get install -y --no-install-recommends libcurl4-openssl-dev && docker-php-ext-install opcache curl && rm -rf /var/lib/apt/lists/*
-RUN a2enmod rewrite headers
+RUN printf 'post_max_size=24M\nupload_max_filesize=24M\nmemory_limit=128M\nmax_execution_time=30\n' > /usr/local/etc/php/conf.d/print-bridge.ini && a2enmod rewrite headers
 COPY print-bridge/apache.conf /etc/apache2/conf-available/print-bridge.conf
 RUN a2enconf print-bridge
 COPY print-bridge/index.php /var/www/html/index.php
