@@ -1386,7 +1386,7 @@ function classifyReportInstallment(item) {
   if (item.status === "paid") return "received";
   if (item.sale?.is_rebote) return "rebote";
   if (item.due_date < today()) return "overdue";
-  return null;
+  return "open";
 }
 
 function reportRows() {
@@ -1396,15 +1396,13 @@ function reportRows() {
     msg("reportMessage", "A data inicial não pode ser posterior à data final.");
     return null;
   }
-  const query = $("noteSearch")?.value.trim().toLowerCase() || "";
   return allInstallments()
     .filter(item => {
-      if (query && !String(item.customer?.name || "").toLowerCase().includes(query)) return false;
       if (start && item.due_date < start) return false;
       if (end && item.due_date > end) return false;
-      return Boolean(classifyReportInstallment(item));
+      return true;
     })
-    .sort((a,b) => a.customer.name.localeCompare(b.customer.name, "pt-BR") ||
+    .sort((a,b) => String(a.customer?.name || "").localeCompare(String(b.customer?.name || ""), "pt-BR") ||
       a.due_date.localeCompare(b.due_date));
 }
 
@@ -1442,19 +1440,20 @@ function exportNotesReportPdf() {
   const groups = {
     rebote: items.filter(item => classifyReportInstallment(item) === "rebote"),
     received: items.filter(item => classifyReportInstallment(item) === "received"),
-    overdue: items.filter(item => classifyReportInstallment(item) === "overdue")
+    overdue: items.filter(item => classifyReportInstallment(item) === "overdue"),
+    open: items.filter(item => classifyReportInstallment(item) === "open")
   };
   const total = items.length;
   if (!total) {
-    msg("reportMessage", "Não há rebotes, recebidos ou vencidos no filtro escolhido.");
+    msg("reportMessage", "Nenhuma nota encontrada no período selecionado.");
     return;
   }
   msg("reportMessage", "Preparando relatório para salvar em PDF...");
   const generatedAt = new Date().toLocaleString("pt-BR");
   const period = [
-    $("reportStartDate")?.value ? dateBR($("reportStartDate").value) : "Início",
-    $("reportEndDate")?.value ? dateBR($("reportEndDate").value) : "Hoje"
-  ].join(" até ");
+    $("reportStartDate")?.value ? dateBR($("reportStartDate").value) : null,
+    $("reportEndDate")?.value ? dateBR($("reportEndDate").value) : null
+  ].filter(Boolean).join(" até ") || "Todas as datas";
   const printWindow = window.open("", "_blank");
   if (!printWindow) {
     msg("reportMessage", "O navegador bloqueou a janela do relatório. Permita pop-ups para este site e tente novamente.");
@@ -1488,6 +1487,7 @@ th:nth-child(1){width:29%}th:nth-child(2){width:22%}th:nth-child(3){width:21%}th
 .rebote .section-title{background:#584022;border-color:#ca9c52}
 .received .section-title{background:#214c3d;border-color:#6eac89}
 .overdue .section-title{background:#5a2c36;border-color:#c77a7a}
+.open .section-title{background:#24435e;border-color:#8ba9c4}
 .footer{font-size:9px;color:#a9b9ca;border-top:1px solid #52677c;padding-top:10px;margin-top:20px}
 @media print{body{background:#071b30!important}.report-section{break-inside:avoid}.header,.metric,.section-title,th,td{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
 </style></head><body>
@@ -1496,10 +1496,12 @@ th:nth-child(1){width:29%}th:nth-child(2){width:22%}th:nth-child(3){width:21%}th
  <div class="metric"><span>Rebotes</span><b>${groups.rebote.length}</b></div>
  <div class="metric"><span>Recebidos</span><b>${groups.received.length}</b></div>
  <div class="metric"><span>Vencidos</span><b>${groups.overdue.length}</b></div>
+ <div class="metric"><span>Em aberto</span><b>${groups.open.length}</b></div>
 </div>
 ${buildReportSection("Rebote",groups.rebote,"rebote")}
 ${buildReportSection("Recebido",groups.received,"received")}
 ${buildReportSection("Vencido",groups.overdue,"overdue")}
+${buildReportSection("Em aberto",groups.open,"open")}
 <div class="footer">Documento gerado pelo SS Cobranças · Total de registros: ${total}</div>
 <script>window.addEventListener("load",()=>setTimeout(()=>window.print(),450));</script>
 </body></html>`);
