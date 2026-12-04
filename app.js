@@ -883,6 +883,20 @@ function generateCustomerPromissoryNote(customerId) {
       doc.text(declarationLines,left,y);
       y += declarationLines.length*3.2+3;
 
+      line("COMPROMISSO COM OS VENCIMENTOS E ATRASOS",left,y,8.2,"bold");
+      y += 4.2;
+      doc.setFont("helvetica","normal");
+      doc.setFontSize(7.2);
+      const latePaymentClause="O emitente assume o compromisso de pagar cada parcela integralmente e até a respectiva data de vencimento. O atraso no pagamento não cancela nem reduz a obrigação: o valor vencido continuará devido até sua regularização. Em caso de dificuldade para pagar no prazo, o emitente deverá comunicar o credor imediatamente e buscar a regularização. Eventuais encargos por atraso somente poderão ser cobrados quando previamente ajustados e dentro dos limites legais.";
+      const latePaymentLines=doc.splitTextToSize(latePaymentClause,inner);
+      doc.setFillColor(248,246,251);
+      doc.setDrawColor(190,175,210);
+      const clauseHeight=latePaymentLines.length*3.15+5;
+      doc.roundedRect(left,y-3,inner,clauseHeight,1.2,1.2,"FD");
+      doc.setTextColor(35,35,35);
+      doc.text(latePaymentLines,left+2.5,y+1);
+      y += clauseHeight+2;
+
       line("ASSINATURA DO EMITENTE",pageWidth/2,y,7.8,"bold");
       y += 2;
       doc.addImage(signatureData,"PNG",pageWidth/2-25,y,50,14);
