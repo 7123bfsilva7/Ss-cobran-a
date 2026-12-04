@@ -1,219 +1,411 @@
 
-<!doctype html>
+<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <meta charset="utf-8">
+  <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#081326">
+  <meta name="theme-color" content="#0b1020">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="SS Cobranças">
+
+  <title>SS Cobranças</title>
+
   <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icon.svg">
   <link rel="apple-touch-icon" href="/icon.svg">
   <link rel="stylesheet" href="/styles.css">
-  <title>SS Cobranças</title>
 </head>
 
 <body>
-  <header>
-    <div class="brand">
-      <div class="mark">SS</div>
-      <div>
-        <h1>SS COBRANÇAS</h1>
-        <small>SS Variedades · Gestão de recebimentos</small>
-      </div>
-    </div>
-    <button id="logout" class="ghost hidden" type="button">Sair</button>
-  </header>
+  <main class="app-shell">
 
-  <main>
-    <!-- ACESSO -->
-    <section id="auth" class="panel">
-      <div class="brand" style="margin-bottom:24px">
-        <div class="mark">SS</div>
-        <div>
-          <h1>SS COBRANÇAS</h1>
-          <small>Gestão inteligente de recebimentos</small>
-        </div>
+    <!-- AUTENTICAÇÃO -->
+    <section id="auth" class="auth-screen">
+      <div class="brand">
+        <div class="brand-icon">✓</div>
+        <h1>SS <span>Cobranças</span></h1>
+        <p>Organização e controle das suas cobranças</p>
       </div>
 
-      <h2>Acesse sua conta</h2>
-      <p class="hint">Entre para acessar seus clientes e cobranças.</p>
+      <div class="auth-card">
+        <h2>Acesse sua conta</h2>
 
-      <label>
-        E-mail
-        <input id="email" type="email" placeholder="Seu e-mail"
-          autocomplete="email" required>
-      </label>
+        <label for="email">E-mail</label>
+        <input id="email" type="email" autocomplete="email"
+          placeholder="Seu e-mail">
 
-      <label style="margin-top:12px">
-        Senha
-        <input id="password" type="password" placeholder="Sua senha"
-          autocomplete="current-password" required>
-      </label>
+        <label for="password">Senha</label>
+        <input id="password" type="password"
+          autocomplete="current-password" placeholder="Sua senha">
 
-      <button id="login" type="button" style="width:100%;margin-top:18px">
-        Entrar
-      </button>
+        <button id="login" class="primary-btn" type="button">
+          Entrar
+        </button>
 
-      <button id="signup" class="secondary" type="button"
-        style="width:100%;margin-top:10px">
-        Criar minha conta
-      </button>
+        <button id="signup" class="secondary-btn" type="button">
+          Criar minha conta
+        </button>
 
-      <p id="authmsg" class="muted" aria-live="polite"></p>
+        <p id="authmsg" class="message" aria-live="polite"></p>
+      </div>
     </section>
 
-    <!-- APLICATIVO -->
+    <!-- APLICAÇÃO -->
     <section id="app" class="hidden">
 
-      <!-- RESUMO -->
-      <section class="panel">
-        <p class="hint" style="margin:0 0 5px">PAINEL DE CONTROLE</p>
-        <h2>Resumo de recebimentos</h2>
-        <p class="hint">Acompanhe suas vendas e cobranças.</p>
+      <header class="topbar">
+        <div>
+          <span class="eyebrow">SS VARIEDADES</span>
+          <h1>SS <span>Cobranças</span></h1>
+        </div>
 
-        <div class="stats">
-          <article>
-            <small>Clientes cadastrados</small>
-            <strong id="clientCount">0</strong>
+        <button id="profileButton" class="profile-button"
+          type="button" aria-label="Perfil">
+          <span>👤</span>
+        </button>
+      </header>
+
+      <!-- PERFIL -->
+      <section id="profilePanel" class="panel hidden">
+        <h2>Meu perfil</h2>
+        <p id="profileEmail"></p>
+
+        <label for="profileName">Nome</label>
+        <input id="profileName" type="text" placeholder="Seu nome">
+
+        <button id="saveProfile" class="primary-btn" type="button">
+          Salvar perfil
+        </button>
+
+        <label for="newPassword">Nova senha</label>
+        <input id="newPassword" type="password"
+          autocomplete="new-password" placeholder="Nova senha">
+
+        <button id="changePassword" class="secondary-btn" type="button">
+          Alterar senha
+        </button>
+
+        <button id="logout" class="danger-btn" type="button">
+          Desconectar
+        </button>
+      </section>
+
+      <!-- HOME -->
+      <section id="page-home" class="app-page">
+        <div class="section-heading">
+          <div>
+            <span class="eyebrow">VISÃO GERAL</span>
+            <h2>Resumo do dia</h2>
+          </div>
+          <span id="currentDate"></span>
+        </div>
+
+        <div class="today-card">
+          <span>Total a receber hoje</span>
+          <strong id="todayTotal">R$ 0,00</strong>
+          <p><span id="todayCount">0</span> notas vencendo hoje</p>
+
+          <button id="openToday" class="primary-btn" type="button">
+            Ver cobranças de hoje
+          </button>
+        </div>
+
+        <div class="summary-grid">
+          <article class="summary-card">
+            <span>Rebotes</span>
+            <strong id="reboteTotal">R$ 0,00</strong>
           </article>
 
-          <article>
-            <small>Total recebido</small>
-            <strong id="paidTotal">R$ 0,00</strong>
+          <article class="summary-card">
+            <span>Recebidos</span>
+            <strong id="receivedTotal">R$ 0,00</strong>
           </article>
 
-          <article>
-            <small>Total a receber</small>
-            <strong id="openTotal">R$ 0,00</strong>
+          <article class="summary-card">
+            <span>Vencidos</span>
+            <strong id="overdueTotal">R$ 0,00</strong>
           </article>
         </div>
+
+        <div class="section-heading">
+          <h2>Calendário semanal</h2>
+        </div>
+
+        <div id="calendar" class="calendar"></div>
+
+        <div class="section-heading">
+          <h2>Cobranças de hoje</h2>
+        </div>
+
+        <div id="todayList" class="list-container">
+          <p>Nenhuma cobrança para hoje.</p>
+        </div>
+
+        <div class="shortcut-grid">
+          <button type="button" data-page="clients">
+            <span>👥</span> Clientes
+          </button>
+
+          <button type="button" data-page="notes">
+            <span>🧾</span> Notas
+          </button>
+
+          <button type="button" data-page="routes">
+            <span>🗺️</span> Rotas
+          </button>
+
+          <button type="button" data-page="notifications">
+            <span>🔔</span> Notificações
+          </button>
+        </div>
+      </section>
+
+      <!-- CLIENTES -->
+      <section id="page-clients" class="app-page hidden">
+        <div class="section-heading">
+          <div>
+            <span class="eyebrow">CADASTRO</span>
+            <h2>Clientes</h2>
+          </div>
+        </div>
+
+        <button id="showClientForm" class="primary-btn" type="button">
+          + Novo cliente
+        </button>
+
+        <form id="clientForm" class="panel hidden">
+          <h3>Novo cliente</h3>
+
+          <label for="clientName">Nome completo</label>
+          <input id="clientName" type="text" required
+            placeholder="Nome do cliente">
+
+          <label for="clientPhone">Telefone</label>
+          <input id="clientPhone" type="tel"
+            placeholder="(00) 00000-0000">
+
+          <label for="clientCpf">CPF</label>
+          <input id="clientCpf" type="text"
+            placeholder="000.000.000-00">
+
+          <label for="clientRoute">Rota</label>
+          <select id="clientRoute" required>
+            <option value="">Selecione uma rota</option>
+          </select>
+
+          <label for="clientNotes">Observações</label>
+          <textarea id="clientNotes" rows="3"
+            placeholder="Observações sobre o cliente"></textarea>
+
+          <button class="primary-btn" type="submit">
+            Salvar cliente
+          </button>
+
+          <button id="cancelClientForm" class="secondary-btn"
+            type="button">Cancelar</button>
+
+          <p id="clientFormMessage" class="message"></p>
+        </form>
+
+        <input id="filter" type="search"
+          placeholder="Buscar cliente pelo nome">
+
+        <div class="section-heading">
+          <h3>Todos os clientes</h3>
+          <span id="clientCount">0</span>
+        </div>
+
+        <div id="clients" class="list-container"></div>
+      </section>
+
+      <!-- NOTAS -->
+      <section id="page-notes" class="app-page hidden">
+        <div class="section-heading">
+          <div>
+            <span class="eyebrow">CONTROLE FINANCEIRO</span>
+            <h2>Notas</h2>
+          </div>
+        </div>
+
+        <button id="showNoteForm" class="primary-btn" type="button">
+          + Nova nota
+        </button>
+
+        <form id="noteForm" class="panel hidden">
+          <h3>Cadastrar nota</h3>
+
+          <label for="noteCustomer">Cliente</label>
+          <select id="noteCustomer" required>
+            <option value="">Selecione um cliente</option>
+          </select>
+
+          <label for="noteAmount">Valor total</label>
+          <input id="noteAmount" type="number"
+            min="0.01" step="0.01" required
+            placeholder="0,00">
+
+          <label for="noteCount">Quantidade de parcelas</label>
+          <select id="noteCount">
+            <option value="1">Nota única</option>
+            <option value="2">2 parcelas</option>
+            <option value="3">3 parcelas</option>
+            <option value="4">4 parcelas</option>
+            <option value="5">5 parcelas</option>
+            <option value="6">6 parcelas</option>
+            <option value="7">7 parcelas</option>
+            <option value="8">8 parcelas</option>
+            <option value="9">9 parcelas</option>
+            <option value="10">10 parcelas</option>
+            <option value="11">11 parcelas</option>
+            <option value="12">12 parcelas</option>
+          </select>
+
+          <label for="noteFirstDue">Primeiro vencimento</label>
+          <input id="noteFirstDue" type="date" required>
+
+          <label class="check-row">
+            <input id="noteRebote" type="checkbox">
+            Registrar como rebote
+          </label>
+
+          <div id="notePreview" class="preview-card">
+            <span>Valor por parcela</span>
+            <strong id="noteInstallmentValue">R$ 0,00</strong>
+          </div>
+
+          <button class="primary-btn" type="submit">
+            Salvar nota
+          </button>
+
+          <button id="cancelNoteForm" class="secondary-btn"
+            type="button">Cancelar</button>
+
+          <p id="noteFormMessage" class="message"></p>
+        </form>
+
+        <input id="noteSearch" type="search"
+          placeholder="Buscar nota pelo nome do cliente">
+
+        <div id="notesList" class="list-container"></div>
+      </section>
+
+      <!-- ROTAS -->
+      <section id="page-routes" class="app-page hidden">
+        <div class="section-heading">
+          <div>
+            <span class="eyebrow">ORGANIZAÇÃO</span>
+            <h2>Rotas</h2>
+          </div>
+        </div>
+
+        <button id="showRouteForm" class="primary-btn" type="button">
+          + Nova rota
+        </button>
+
+        <form id="routeForm" class="panel hidden">
+          <h3>Cadastrar rota</h3>
+
+          <label for="routeName">Nome da rota</label>
+          <input id="routeName" type="text" required
+            placeholder="Ex.: Centro">
+
+          <button class="primary-btn" type="submit">
+            Salvar rota
+          </button>
+
+          <button id="cancelRouteForm" class="secondary-btn"
+            type="button">Cancelar</button>
+
+          <p id="routeFormMessage" class="message"></p>
+        </form>
+
+        <div id="routesList" class="list-container"></div>
       </section>
 
       <!-- NOTIFICAÇÕES -->
-      <section class="panel" id="notificationsPanel">
-        <h2>Notificações</h2>
-        <p class="hint">
-          Configure os lembretes automáticos de cobrança neste iPhone.
-        </p>
+      <section id="page-notifications" class="app-page hidden">
+        <div class="section-heading">
+          <div>
+            <span class="eyebrow">LEMBRETES</span>
+            <h2>Notificações</h2>
+          </div>
+        </div>
 
-        <button type="button" id="enablePush" class="secondary"
-          style="width:100%">
-          Ativar notificações neste iPhone
-        </button>
+        <div class="panel">
+          <h3>Este iPhone</h3>
+          <p>Controle as notificações neste aparelho.</p>
 
-        <p id="pushmsg" class="muted" aria-live="polite"></p>
+          <div class="setting-row">
+            <div>
+              <strong>Notificações gerais</strong>
+              <small>Ativar ou desativar os lembretes</small>
+            </div>
+            <button id="notificationsMasterToggle"
+              class="switch" type="button"
+              aria-label="Notificações gerais"></button>
+          </div>
 
-        <div class="notification-settings">
-          <h3>Preferências de envio</h3>
+          <div class="setting-row">
+            <div>
+              <strong>Bom dia</strong>
+              <small>Todos os dias às 07:00</small>
+              <small>Resumo das cobranças do dia</small>
+            </div>
+            <button id="morningToggle" class="switch"
+              type="button" aria-label="Bom dia"></button>
+          </div>
 
-          <button type="button" id="notificationsMasterToggle"
-            class="toggle-button" aria-pressed="true">
-            Notificações gerais: ativadas
+          <div class="setting-row">
+            <div>
+              <strong>Boa noite</strong>
+              <small>Todos os dias às 18:00</small>
+              <small>Resumo do que ainda falta cobrar</small>
+            </div>
+            <button id="eveningToggle" class="switch"
+              type="button" aria-label="Boa noite"></button>
+          </div>
+
+          <button id="enablePush" class="primary-btn" type="button">
+            Ativar notificações neste iPhone
           </button>
 
-          <button type="button" id="morningToggle"
-            class="toggle-button" aria-pressed="false">
-            Aviso das 07h: desativado
-          </button>
-
-          <button type="button" id="eveningToggle"
-            class="toggle-button" aria-pressed="true">
-            Aviso das 18h: ativado
-          </button>
-
-          <p class="hint">
-            Horários de Brasília. Desativar as notificações gerais pausa
-            os dois horários sem apagar suas preferências individuais.
-          </p>
-
-          <p id="notificationmsg" class="muted" aria-live="polite"></p>
+          <p id="pushmsg" class="message" aria-live="polite"></p>
+          <p id="notificationmsg" class="message"
+            aria-live="polite"></p>
         </div>
       </section>
 
-      <!-- NAVEGAÇÃO ATUAL -->
-      <nav aria-label="Navegação principal">
-        <button class="tab active" data-tab="new" type="button">
-          Nova venda
+      <!-- NAVEGAÇÃO INFERIOR -->
+      <nav class="bottom-nav" aria-label="Navegação principal">
+        <button type="button" data-page="home">
+          <span>⌂</span>
+          <small>Início</small>
         </button>
-        <button class="tab" data-tab="list" type="button">
-          Clientes
+
+        <button type="button" data-page="clients">
+          <span>♙</span>
+          <small>Clientes</small>
+        </button>
+
+        <button type="button" data-page="notes">
+          <span>▤</span>
+          <small>Notas</small>
+        </button>
+
+        <button type="button" data-page="routes">
+          <span>⌖</span>
+          <small>Rotas</small>
+        </button>
+
+        <button type="button" data-page="notifications">
+          <span>♧</span>
+          <small>Alertas</small>
         </button>
       </nav>
 
-      <!-- NOVA VENDA -->
-      <section id="new" class="panel">
-        <h2>Cadastrar venda</h2>
-        <p class="hint">Registre uma venda e gere suas parcelas.</p>
-
-        <form id="saleForm">
-          <label>
-            Nome do cliente
-            <input id="customer" required placeholder="Nome completo">
-          </label>
-
-          <label>
-            WhatsApp
-            <input id="phone" placeholder="DDD + número" inputmode="tel">
-          </label>
-
-          <div class="twocol">
-            <label>
-              Valor total (R$)
-              <input id="amount" type="number" min="0.01"
-                step="0.01" required>
-            </label>
-
-            <label>
-              Quantidade de parcelas
-              <input id="parts" type="number" min="1"
-                max="60" value="1" required>
-            </label>
-          </div>
-
-          <label>
-            Primeiro vencimento
-            <input id="firstDue" type="date" required>
-          </label>
-
-          <label>
-            Observações
-            <textarea id="notes" rows="3"
-              placeholder="Informações adicionais"></textarea>
-          </label>
-
-          <p class="hint">
-            As parcelas vencem mensalmente. Se o mês não tiver o dia
-            escolhido, será utilizado o último dia daquele mês.
-          </p>
-
-          <button type="submit" style="width:100%">
-            Salvar venda
-          </button>
-
-          <p id="formmsg" class="muted" aria-live="polite"></p>
-        </form>
-      </section>
-
-      <!-- CLIENTES E VENDAS -->
-      <section id="list" class="hidden">
-        <div class="panel">
-          <h2>Clientes cadastrados</h2>
-          <input id="filter" type="search"
-            placeholder="Pesquisar cliente pelo nome..."
-            autocomplete="off">
-        </div>
-
-        <div id="clients"></div>
-      </section>
-
     </section>
   </main>
-
-  <footer>
-    SS Variedades · SS Cobranças
-  </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="/config.js"></script>
