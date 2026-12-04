@@ -1088,59 +1088,39 @@ function openPage(page) {
   const target = document.getElementById(`page-${page}`);
   if (!target) return;
 
-  // Durante uma troca rápida, considera como página atual a última que começou a entrar.
-  const pages = [...document.querySelectorAll(".app-page")];
-  const current = document.querySelector(".app-page.is-entering") ||
-    document.querySelector(".app-page:not(.hidden)");
-
-  // Cancela qualquer transição anterior sem deixar páginas sobrepostas.
   const token = ++pageTransitionToken;
+  const pages = [...document.querySelectorAll(".app-page")];
+
+  // Nunca mantém duas páginas visíveis ao mesmo tempo: isso evita o flash
+  // da tela anterior durante toques rápidos ou animações interrompidas.
   pages.forEach(section => {
     section.classList.remove("is-entering", "is-leaving");
-    if (section !== current && section !== target) {
-      section.classList.add("hidden");
-    }
+    if (section !== target) section.classList.add("hidden");
   });
 
-  if (current === target) {
-    target.classList.remove("hidden");
-  } else {
-    target.classList.remove("hidden");
+  target.classList.remove("hidden");
+  void target.offsetWidth;
+  target.classList.add("is-entering");
 
-    if (current) {
-      current.classList.add("is-leaving");
-    }
+  const finishTransition = () => {
+    if (token !== pageTransitionToken) return;
+    target.removeEventListener("animationend", onEnterAnimationEnd);
+    target.classList.remove("is-entering");
+  };
 
-    // Força o estado inicial antes de iniciar a animação de entrada.
-    void target.offsetWidth;
-    target.classList.add("is-entering");
+  const onEnterAnimationEnd = event => {
+    if (event.target !== target || event.animationName !== "ssPageEnterOnly") return;
+    finishTransition();
+  };
 
-    const finishTransition = () => {
-      if (token !== pageTransitionToken) return;
-      target.removeEventListener("animationend", onEnterAnimationEnd);
-      if (current && current !== target) {
-        current.classList.add("hidden");
-        current.classList.remove("is-leaving");
-      }
-      target.classList.remove("is-entering");
-    };
-
-    const onEnterAnimationEnd = event => {
-      if (event.target !== target || event.animationName !== "ssSmoothPageEnter") return;
-      finishTransition();
-    };
-    target.addEventListener("animationend", onEnterAnimationEnd);
-    // Fallback para navegadores que não disparem animationend.
-    window.setTimeout(finishTransition, 320);
-  }
+  target.addEventListener("animationend", onEnterAnimationEnd);
+  window.setTimeout(finishTransition, 240);
 
   document.querySelectorAll("[data-page]").forEach(button => {
     button.classList.toggle("active", button.dataset.page === page);
   });
 
   showElement("profilePanel", false);
-
-  // Evita a rolagem suave competir com a animação da troca de tela.
   window.scrollTo(0, 0);
 }
 
