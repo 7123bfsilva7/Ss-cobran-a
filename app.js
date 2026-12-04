@@ -1658,8 +1658,8 @@ ${buildReportSection("Em aberto",groups.open,"open")}
   const parsedReport = new DOMParser().parseFromString(reportDocument, "text/html");
   const reportStyle = parsedReport.querySelector("style")?.textContent || "";
   const scopedStyle = reportStyle
-    .replace(/(^|})\\s*body\\s*\\{/g, "$1 #ssNotesReportPrintView{")
-    .replace(/@media print\\s*\\{\\s*body\\s*\\{/g, "@media print{#ssNotesReportPrintView{");
+    .replace(/(^|})\s*body\s*\{/g, "$1 #ssNotesReportPrintView{")
+    .replace(/@media print\s*\{\s*body\s*\{/g, "@media print{#ssNotesReportPrintView{");
   const reportView = document.createElement("div");
   reportView.id = "ssNotesReportPrintView";
   reportView.innerHTML = parsedReport.body.innerHTML;
