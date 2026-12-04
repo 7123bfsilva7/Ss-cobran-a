@@ -1163,9 +1163,17 @@ function generateThermalReceipt(customerId) {
   const safeName = String(customer.name || "cliente").toLowerCase().normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-");
   const fileName = "recibo-assinado-58mm-" + safeName + ".pdf";
-  const output = window.open("", "_blank");
+  // PractiPrint usa um navegador incorporado que pode bloquear window.open().
+  // Renderiza a assinatura em um iframe modal dentro do próprio SS Cobranças.
+  const printFrame = document.createElement("iframe");
+  printFrame.title = "Assinatura do compromisso";
+  printFrame.setAttribute("allow", "clipboard-write");
+  printFrame.style.cssText = "position:fixed;inset:0;width:100%;height:100%;border:0;z-index:2147483000;background:#f2f2f2;";
+  document.body.appendChild(printFrame);
+  const output = printFrame.contentWindow;
   if (!output) {
-    alert("O navegador bloqueou a abertura. Permita pop-ups para o SS Cobranças e tente novamente.");
+    printFrame.remove();
+    alert("Não foi possível abrir a tela de assinatura neste navegador.");
     return;
   }
   output.document.open();
