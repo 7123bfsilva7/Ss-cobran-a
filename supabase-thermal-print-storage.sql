@@ -2,9 +2,9 @@
 -- Execute uma única vez no Supabase > SQL Editor.
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('thermal-print-jobs', 'thermal-print-jobs', false, 2097152, array['image/png'])
+values ('thermal-print-jobs', 'thermal-print-jobs', false, 10485760, array['image/png'])
 on conflict (id) do update
-set public = false, file_size_limit = 2097152, allowed_mime_types = array['image/png'];
+set public = false, file_size_limit = 10485760, allowed_mime_types = array['image/png'];
 
 drop policy if exists "SS users upload own thermal print jobs" on storage.objects;
 create policy "SS users upload own thermal print jobs"
