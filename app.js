@@ -642,6 +642,11 @@ function renderClients() {
           data-promissory="${customer.id}">
           Gerar nota promissória
         </button>
+        <button type="button"
+          class="secondary-btn"
+          data-thermal-receipt="${customer.id}">
+          Recibo térmico 58 mm
+        </button>
       </div>
 
         <div class="customer-installments">
@@ -684,6 +689,12 @@ function renderClients() {
   container.querySelectorAll("[data-promissory]").forEach(button => {
     button.addEventListener("click", () => {
       generateCustomerPromissoryNote(button.dataset.promissory);
+    });
+  });
+
+  container.querySelectorAll("[data-thermal-receipt]").forEach(button => {
+    button.addEventListener("click", () => {
+      generateThermalReceipt(button.dataset.thermalReceipt);
     });
   });
 }
@@ -837,6 +848,152 @@ a{display:flex;align-items:center;justify-content:center;min-height:48px;margin-
       return;
     }
     pdfWindow.setTimeout(wait, 200);
+  };
+  wait();
+}
+
+
+function generateThermalReceipt(customerId) {
+  const customer = records.find(item => item.id === customerId);
+  if (!customer) return;
+
+  const installments = (customer.sales || []).flatMap(sale =>
+    (sale.installments || []).map(item => ({ ...item, sale }))
+  );
+  if (!installments.length) {
+    alert("Este cliente ainda não possui notas cadastradas para gerar o recibo.");
+    return;
+  }
+
+  const total = installments.reduce((sum, item) => sum + Number(item.amount || 0), 0);
+  const dueDates = installments.map(item => item.due_date).filter(Boolean).sort();
+  const dueDate = dueDates[dueDates.length - 1];
+  const cnpj = "46.983.352/0001-05";
+  const creditor = "Bruno Henrique Alves da Silva Filho";
+  const issued = today();
+  const safeName = String(customer.name || "cliente").toLowerCase()
+    .normalize("NFD").replace(/[\\u0300-\\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-");
+  const fileName = "recibo-58mm-" + safeName + ".pdf";
+
+  const output = window.open("", "_blank");
+  if (!output) {
+    alert("O navegador bloqueou a abertura. Permita pop-ups para o SS Cobranças e tente novamente.");
+    return;
+  }
+
+  output.document.open();
+  output.document.write(`<!doctype html><html lang="pt-BR"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Recibo térmico - ${esc(customer.name)}</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:18px;background:#f2f2f2;color:#111;font-family:Arial,sans-serif}
+main{max-width:420px;margin:0 auto;background:#fff;padding:18px;border-radius:12px}
+h2{font-size:18px;margin:0 0 8px}p{font-size:14px;line-height:1.45}
+.actions{display:grid;gap:10px;margin-top:18px}
+button,a{display:block;border:0;border-radius:8px;padding:14px;text-align:center;font-size:15px;font-weight:700;text-decoration:none;background:#5423a8;color:#fff}
+small{color:#555;line-height:1.4}
+</style></head><body><main><h2>Recibo 58 mm preparado</h2>
+<p>O arquivo está formatado para papel térmico de 58 mm.</p>
+<div class="actions" id="actions"><p>Gerando PDF…</p></div>
+<small>Observação: o iPhone/Safari não envia dados Bluetooth diretamente para esta impressora. Use um aplicativo compatível com arquivos PDF ou impressão térmica para concluir a impressão.</small>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"><\\/script>
+</body></html>`);
+  output.document.close();
+
+  const generate = () => {
+    try {
+      const jsPDF = output.jspdf?.jsPDF;
+      if (!jsPDF) throw new Error("A biblioteca de PDF não carregou. Verifique sua conexão.");
+      const height = Math.max(145, 118 + installments.length * 5);
+      const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: [58, height] });
+      const x = 5;
+      const width = 48;
+      let y = 8;
+      const line = () => { doc.setLineWidth(0.25); doc.setDrawColor(0); doc.line(x, y, x + width, y); y += 4; };
+      const center = (value, size = 8, bold = false) => {
+        doc.setFont("courier", bold ? "bold" : "normal");
+        doc.setFontSize(size);
+        const lines = doc.splitTextToSize(String(value), width);
+        doc.text(lines, 29, y, { align: "center" });
+        y += lines.length * (size * 0.42) + 1.5;
+      };
+      const left = (label, value, bold = false) => {
+        doc.setFont("courier", bold ? "bold" : "normal");
+        doc.setFontSize(7.5);
+        const lines = doc.splitTextToSize(label + value, width);
+        doc.text(lines, x, y);
+        y += lines.length * 3.4 + 1.2;
+      };
+
+      center("SS VARIEDADES", 11, true);
+      center("RECIBO DE COMPROMISSO", 8, true);
+      center("DE PAGAMENTO", 8, true);
+      line();
+      left("CLIENTE: ", customer.name || "—", true);
+      left("CPF: ", customer.cpf || "Não informado");
+      left("TELEFONE: ", customer.phone || "Não informado");
+      line();
+      left("VALOR TOTAL: ", brl(total), true);
+      left("VENCIMENTO FINAL: ", dateBR(dueDate), true);
+      left("EMISSAO: ", dateBR(issued));
+      y += 1;
+      line();
+      center("PARCELAS", 8, true);
+      installments.sort((a,b) => String(a.due_date).localeCompare(String(b.due_date)));
+      installments.forEach(item => {
+        left(String(item.installment_number || "—") + "/" + String(item.installment_count || "—") +
+          "  " + dateBR(item.due_date) + "  ", brl(item.amount));
+      });
+      line();
+      left("CREDOR: ", creditor);
+      left("CNPJ: ", cnpj);
+      left("LOCAL: ", "Santo Antonio do Monte - MG");
+      y += 5;
+      center("ASSINATURA DO CLIENTE", 7, true);
+      y += 12;
+      doc.setLineWidth(0.2);
+      doc.line(8, y, 50, y);
+      y += 5;
+      center("Documento particular informativo.", 6);
+      center("Nao e cupom fiscal nem comprovante", 6);
+      center("de pagamento realizado.", 6);
+
+      const blob = doc.output("blob");
+      const url = output.URL.createObjectURL(blob);
+      const actions = output.document.getElementById("actions");
+      actions.innerHTML = `
+        <a id="openReceipt" href="${url}" target="_blank">Abrir recibo PDF</a>
+        <button id="shareReceipt" type="button">Compartilhar PDF</button>
+      `;
+      output.document.getElementById("openReceipt").download = fileName;
+      output.document.getElementById("shareReceipt").addEventListener("click", async () => {
+        try {
+          const file = new File([blob], fileName, { type: "application/pdf" });
+          if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
+            await navigator.share({ files: [file], title: "Recibo SS Variedades" });
+          } else {
+            output.location.href = url;
+          }
+        } catch (error) {
+          if (error.name !== "AbortError") alert("Não foi possível abrir o compartilhamento. Use Abrir recibo PDF.");
+        }
+      });
+    } catch (error) {
+      console.error("Erro ao gerar recibo térmico:", error);
+      output.document.getElementById("actions").textContent = "Não foi possível gerar o recibo: " + error.message;
+    }
+  };
+
+  const started = Date.now();
+  const wait = () => {
+    if (output.jspdf?.jsPDF) return generate();
+    if (Date.now() - started > 12000) {
+      output.document.getElementById("actions").textContent = "Falha ao carregar o gerador de PDF. Verifique a conexão.";
+      return;
+    }
+    output.setTimeout(wait, 200);
   };
   wait();
 }
