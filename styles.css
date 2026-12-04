@@ -1467,3 +1467,73 @@ input, select, textarea {
     to { transform: rotate(7deg) scale(1.04); opacity: .48; }
   }
 }
+
+
+/* =========================================================
+   ARTE OFICIAL E ÍCONES VETORIAIS — SS COBRANÇAS
+========================================================= */
+.auth-screen { gap: 20px; padding-top: 18px; }
+.auth-screen .brand { width: 100%; max-width: 470px; gap: 14px; }
+.auth-art {
+  position: relative; width: 100%; height: clamp(230px, 39vh, 390px);
+  overflow: hidden; border-radius: 26px; isolation: isolate;
+  background: #102C49; border: 1px solid rgba(201,154,69,.46);
+  box-shadow: 0 16px 38px rgba(16,44,73,.20), inset 0 1px 0 rgba(255,255,255,.18);
+}
+.auth-art::after {
+  content: ""; position: absolute; inset: 45% 0 0;
+  background: linear-gradient(180deg, transparent, rgba(7,25,44,.82));
+  pointer-events: none;
+}
+.auth-art img { display:block; width:100%; height:100%; object-fit:cover; object-position:center 35%; }
+.auth-art-caption {
+  position:absolute; z-index:1; left:18px; right:18px; bottom:16px;
+  color:#F4D99E; font-size:9px; font-weight:800; letter-spacing:2px;
+  text-align:center; text-shadow:0 2px 9px rgba(0,0,0,.38);
+}
+.brand-lockup { display:flex; align-items:center; justify-content:center; gap:14px; text-align:left; }
+.brand-lockup .brand-icon { flex:0 0 54px; width:54px; height:54px; display:grid; place-items:center; }
+.brand-lockup h1 { margin:0; font-size:25px; }
+.brand-lockup p { margin:3px 0 0; font-size:12px; }
+.auth-card { width:100%; max-width:470px; }
+.topbar {
+  background:
+    linear-gradient(90deg, rgba(13,39,65,.98) 0%, rgba(17,49,79,.94) 48%, rgba(17,49,79,.48) 100%),
+    url("/assets/nossa-senhora-hero.svg") right 38% / auto 210% no-repeat,
+    linear-gradient(122deg, #102F50, #315F87);
+}
+.topbar::before { content:none; }
+.topbar::after { border-color:rgba(247,220,169,.38); }
+.shortcut-grid button {
+  min-height:112px; display:flex; flex-direction:column; align-items:center;
+  justify-content:center; gap:10px; border-radius:19px;
+  font-size:13px; font-weight:750; letter-spacing:.1px;
+  transition:transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+}
+.shortcut-grid button:active { transform:scale(.97); }
+.shortcut-grid .shortcut-icon {
+  width:48px; height:48px; display:grid; place-items:center;
+  border-radius:16px; color:#D4AD64;
+  background:linear-gradient(145deg,#214F78,#153958);
+  border:1px solid rgba(201,154,69,.42);
+  box-shadow:0 6px 15px rgba(23,61,98,.16), inset 0 1px 0 rgba(255,255,255,.15);
+}
+.shortcut-icon svg {
+  width:25px; height:25px; fill:none; stroke:currentColor;
+  stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round;
+}
+.ui-icon { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.bottom-nav button > svg {
+  width:22px; height:22px; fill:none; stroke:currentColor;
+  stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round;
+}
+.bottom-nav button[data-page="home"] > svg { fill:currentColor; stroke:none; }
+.bottom-nav button { gap:5px; }
+@media (min-width:600px) {
+  .auth-art { height:390px; }
+  .shortcut-grid button { min-height:120px; }
+}
+@media (max-width:380px) {
+  .auth-art { height:235px; }
+  .shortcut-grid button { min-height:100px; }
+}
