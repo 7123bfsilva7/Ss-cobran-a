@@ -1819,3 +1819,40 @@ button:active, .calendar-day:active {
   .report-heading { grid-template-columns:40px minmax(0,1fr) auto; gap:8px; }
   .report-heading p { font-size:12px; }
 }
+
+
+/* RELATÓRIO — COMPOSIÇÃO COMPACTA E RESPONSIVA */
+.report-page { width:100%; max-width:680px; margin-inline:auto; gap:14px !important; }
+.report-heading { grid-template-columns:40px minmax(0,1fr) auto !important; gap:9px !important; margin:10px 0 2px !important; }
+.report-heading h2 { font-size:clamp(21px,5.4vw,27px) !important; line-height:1.15; }
+.report-heading p { font-size:12px !important; line-height:1.45; margin-top:4px !important; }
+.report-back-btn { width:38px !important; height:38px !important; border-radius:12px !important; }
+.report-mark { font-size:9px !important; padding:5px 7px !important; }
+.report-filter-card {
+  width:100%; min-width:0; padding:16px !important; gap:9px !important;
+  border-radius:19px !important; margin:0 auto 14px;
+}
+.report-panel-title { margin:0 0 3px !important; }
+.report-panel-title h3 { font-size:17px !important; line-height:1.2; }
+.report-calendar-mark { width:34px; height:34px; }
+.report-filter-card label { font-size:12px !important; margin-top:3px; }
+.report-filter-card input[type="date"] {
+  min-height:43px !important; height:43px; padding:0 10px !important;
+  border-radius:11px !important; font-size:14px !important;
+}
+.report-includes {
+  grid-template-columns:repeat(3,minmax(0,1fr)) !important;
+  gap:8px !important; padding:11px !important; margin-top:5px !important;
+  font-size:11px !important; border-radius:12px !important;
+}
+.report-includes strong { grid-column:1/-1; font-size:12px; }
+.report-includes div { gap:6px !important; white-space:nowrap; }
+.report-dot { width:7px !important; height:7px !important; flex:0 0 7px; }
+.report-help { font-size:11px !important; line-height:1.45 !important; margin:1px 0 !important; }
+.report-generate-btn { min-height:47px !important; height:47px; margin-top:2px !important; font-size:14px !important; border-radius:12px !important; }
+#reportMessage { font-size:11px !important; line-height:1.4; margin:0 !important; }
+@media(max-width:390px) {
+  .report-filter-card { padding:14px !important; }
+  .report-includes { gap:6px !important; padding:9px !important; }
+  .report-includes div { font-size:10px !important; }
+}
