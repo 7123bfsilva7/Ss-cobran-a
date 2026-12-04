@@ -63,14 +63,20 @@ if ($method === 'POST' && $path === '/upload') {
   }
 
   $contentType = strtolower(trim(explode(';', $_SERVER['CONTENT_TYPE'] ?? '')[0]));
-  if ($contentType === 'multipart/form-data') {
+  if ($contentType === 'application/json') {
+    $rawBody = file_get_contents('php://input');
+    $payload = json_decode((string)$rawBody, true);
+    $dataUrl = is_array($payload) ? (string)($payload['image'] ?? '') : '';
+    if (!preg_match('#^data:image/png;base64,([A-Za-z0-9+/=]+)$#', $dataUrl, $matches)) {
+      jsonResponse(400, ['error' => 'O servidor não recebeu uma imagem PNG em base64.', 'body_bytes' => strlen((string)$rawBody), 'json_error' => json_last_error_msg()]);
+    }
+    $png = base64_decode($matches[1], true);
+    if (!is_string($png)) jsonResponse(400, ['error' => 'Não foi possível decodificar a imagem enviada.']);
+  } elseif ($contentType === 'multipart/form-data') {
     $upload = $_FILES['receipt'] ?? null;
     if (!is_array($upload) || ($upload['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK ||
         empty($upload['tmp_name']) || !is_uploaded_file($upload['tmp_name'])) {
-      error_log('PRINT_UPLOAD multipart_failure content_length=' . ($_SERVER['CONTENT_LENGTH'] ?? 'na') .
-        ' post_max=' . ini_get('post_max_size') . ' upload_max=' . ini_get('upload_max_filesize') .
-        ' files=' . json_encode(array_map(static fn($f) => ['error'=>$f['error'] ?? null,'size'=>$f['size'] ?? null], $_FILES)));
-      jsonResponse(400, ['error' => 'O envio multipart não recebeu o arquivo do recibo.', 'upload_error' => $upload['error'] ?? UPLOAD_ERR_NO_FILE, 'content_length' => (int)($_SERVER['CONTENT_LENGTH'] ?? 0), 'post_max_size' => ini_get('post_max_size'), 'upload_max_filesize' => ini_get('upload_max_filesize')]);
+      jsonResponse(400, ['error' => 'O envio multipart não recebeu o arquivo do recibo.', 'upload_error' => $upload['error'] ?? UPLOAD_ERR_NO_FILE]);
     }
     $png = file_get_contents($upload['tmp_name']);
   } elseif ($contentType === 'image/png') {
