@@ -1372,3 +1372,138 @@ if ("serviceWorker" in navigator) {
 }
 
 init();
+
+
+
+/* =====================================================
+   RELATÓRIO PDF — NOTAS
+===================================================== */
+function classifyReportInstallment(item) {
+  if (item.status === "paid") return "received";
+  if (item.sale?.is_rebote) return "rebote";
+  if (item.due_date < today()) return "overdue";
+  return null;
+}
+
+function reportRows() {
+  const start = $("reportStartDate")?.value || "";
+  const end = $("reportEndDate")?.value || "";
+  if (start && end && start > end) {
+    msg("reportMessage", "A data inicial não pode ser posterior à data final.");
+    return null;
+  }
+  const query = $("noteSearch")?.value.trim().toLowerCase() || "";
+  return allInstallments()
+    .filter(item => {
+      if (query && !String(item.customer?.name || "").toLowerCase().includes(query)) return false;
+      if (start && item.due_date < start) return false;
+      if (end && item.due_date > end) return false;
+      return Boolean(classifyReportInstallment(item));
+    })
+    .sort((a,b) => a.customer.name.localeCompare(b.customer.name, "pt-BR") ||
+      a.due_date.localeCompare(b.due_date));
+}
+
+function reportEscape(value) {
+  return String(value ?? "").replace(/[&<>"]/g, ch => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"
+  }[ch]));
+}
+
+function routeNameForCustomer(customer) {
+  return routes.find(route => route.id === customer?.route_id)?.name || "Sem rota";
+}
+
+function buildReportSection(title, rows, tone) {
+  const body = rows.length ? rows.map(item => `
+    <tr>
+      <td>${reportEscape(item.customer?.name || "—")}</td>
+      <td>${reportEscape(item.customer?.phone || "—")}</td>
+      <td>${reportEscape(routeNameForCustomer(item.customer))}</td>
+      <td>${dateBR(item.due_date)}</td>
+    </tr>`).join("") : `<tr><td class="empty" colspan="4">Nenhum registro neste grupo.</td></tr>`;
+  return `
+    <section class="report-section ${tone}">
+      <div class="section-title"><h2>${title}</h2><span>${rows.length} ${rows.length === 1 ? "registro" : "registros"}</span></div>
+      <table>
+        <thead><tr><th>Nome</th><th>Telefone</th><th>Rota</th><th>Data de vencimento</th></tr></thead>
+        <tbody>${body}</tbody>
+      </table>
+    </section>`;
+}
+
+function exportNotesReportPdf() {
+  const items = reportRows();
+  if (!items) return;
+  const groups = {
+    rebote: items.filter(item => classifyReportInstallment(item) === "rebote"),
+    received: items.filter(item => classifyReportInstallment(item) === "received"),
+    overdue: items.filter(item => classifyReportInstallment(item) === "overdue")
+  };
+  const total = items.length;
+  if (!total) {
+    msg("reportMessage", "Não há rebotes, recebidos ou vencidos no filtro escolhido.");
+    return;
+  }
+  msg("reportMessage", "Preparando relatório para salvar em PDF...");
+  const generatedAt = new Date().toLocaleString("pt-BR");
+  const period = [
+    $("reportStartDate")?.value ? dateBR($("reportStartDate").value) : "Início",
+    $("reportEndDate")?.value ? dateBR($("reportEndDate").value) : "Hoje"
+  ].join(" até ");
+  const printWindow = window.open("", "_blank");
+  if (!printWindow) {
+    msg("reportMessage", "O navegador bloqueou a janela do relatório. Permita pop-ups para este site e tente novamente.");
+    return;
+  }
+  printWindow.document.open();
+  printWindow.document.write(`<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Relatório de cobranças — SS Cobranças</title>
+<style>
+@page{size:A4 portrait;margin:16mm 13mm}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;color:#eaf1fa;background:#071b30;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.header{padding:22px 24px;border:1px solid #bd9145;border-radius:18px;background:linear-gradient(120deg,#0a2b4b,#173f63);margin-bottom:20px}
+.brand{font-size:10px;letter-spacing:3px;font-weight:800;color:#e5c27c}
+h1{font-size:25px;line-height:1.1;margin:8px 0 5px;color:#fff}
+.meta{font-size:11px;color:#cfdae8}
+.summary{display:flex;gap:10px;margin:0 0 20px}
+.metric{flex:1;padding:12px;border:1px solid #9c7d49;border-radius:12px;background:#102c49}
+.metric b{display:block;font-size:18px;color:#f0c66f;margin-top:5px}
+.metric span{font-size:10px;color:#d9e2ee}
+.report-section{margin:18px 0 24px;page-break-inside:avoid}
+.section-title{display:flex;align-items:center;justify-content:space-between;padding:10px 13px;border-radius:10px 10px 0 0;background:#173f63;border:1px solid #b9914c}
+.section-title h2{font-size:15px;margin:0;color:#fff}
+.section-title span{font-size:10px;color:#f3d38e}
+table{width:100%;border-collapse:collapse;table-layout:fixed;background:#10263e;border:1px solid #324a63}
+th{font-size:9px;text-transform:uppercase;letter-spacing:.4px;text-align:left;background:#0b2138;color:#edcd8b;padding:9px 7px}
+td{font-size:10px;padding:9px 7px;border-top:1px solid #344a60;overflow-wrap:anywhere;color:#f2f5fa}
+th:nth-child(1){width:29%}th:nth-child(2){width:22%}th:nth-child(3){width:21%}th:nth-child(4){width:28%}
+.empty{text-align:center;color:#aab8c8;padding:14px}
+.rebote .section-title{background:#584022;border-color:#ca9c52}
+.received .section-title{background:#214c3d;border-color:#6eac89}
+.overdue .section-title{background:#5a2c36;border-color:#c77a7a}
+.footer{font-size:9px;color:#a9b9ca;border-top:1px solid #52677c;padding-top:10px;margin-top:20px}
+@media print{body{background:#071b30!important}.report-section{break-inside:avoid}.header,.metric,.section-title,th,td{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+</style></head><body>
+<header class="header"><div class="brand">SS VARIEDADES</div><h1>Relatório de cobranças</h1><div class="meta">SS Cobranças · Vencimentos: ${period}<br>Gerado em ${generatedAt}</div></header>
+<div class="summary">
+ <div class="metric"><span>Rebotes</span><b>${groups.rebote.length}</b></div>
+ <div class="metric"><span>Recebidos</span><b>${groups.received.length}</b></div>
+ <div class="metric"><span>Vencidos</span><b>${groups.overdue.length}</b></div>
+</div>
+${buildReportSection("Rebote",groups.rebote,"rebote")}
+${buildReportSection("Recebido",groups.received,"received")}
+${buildReportSection("Vencido",groups.overdue,"overdue")}
+<div class="footer">Documento gerado pelo SS Cobranças · Total de registros: ${total}</div>
+<script>window.addEventListener("load",()=>setTimeout(()=>window.print(),450));</script>
+</body></html>`);
+  printWindow.document.close();
+  msg("reportMessage", "Relatório aberto. No iPhone, toque em Compartilhar e depois em Salvar em Arquivos para guardar como PDF.");
+}
+
+$("exportNotesPdf")?.addEventListener("click", exportNotesReportPdf);
+$("reportStartDate")?.addEventListener("change", () => msg("reportMessage",""));
+$("reportEndDate")?.addEventListener("change", () => msg("reportMessage",""));
+
