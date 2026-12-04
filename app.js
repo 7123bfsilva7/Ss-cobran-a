@@ -1130,18 +1130,45 @@ async function sendThermalReceiptToPractiPrint({
     }
   );
   const uploadBody = await uploadResponse.text();
-  if (!uploadResponse.ok) {
-    console.error("Resposta original do Storage:", uploadResponse.status, uploadBody);
-    let detail = uploadBody;
-    try {
-      const parsed = JSON.parse(uploadBody);
-      detail = parsed.message || parsed.error || parsed.error_description || uploadBody;
-    } catch (_) {}
-    throw new Error("UPLOAD " + uploadResponse.status + " | " + detail.slice(0, 350));
-  }
   let uploaded;
-  try { uploaded = JSON.parse(uploadBody); }
-  catch (_) { throw new Error("Upload respondeu sem JSON válido: " + uploadBody.slice(0, 200)); }
+  if (!uploadResponse.ok) {
+    console.warn("Upload REST recusado; tentando pelo cliente oficial Supabase:", uploadResponse.status, uploadBody);
+    // Fallback pelo SDK oficial, que aplica os cabeçalhos e o protocolo esperados
+    // pela versão atual do serviço Storage.
+    const { data: sdkUpload, error: sdkError } = await db.storage
+      .from("thermal-print-jobs")
+      .upload(filePath, blob, {
+        contentType: "image/png",
+        cacheControl: "900",
+        upsert: false
+      });
+    if (sdkError) {
+      console.error("Falha REST e SDK no upload térmico:", {
+        restStatus: uploadResponse.status,
+        restBody: uploadBody,
+        sdkStatus: sdkError.status,
+        sdkStatusCode: sdkError.statusCode,
+        sdkMessage: sdkError.message,
+        filePath,
+        fileSize: blob.size,
+        contentType: blob.type
+      });
+      let detail = uploadBody;
+      try {
+        const parsed = JSON.parse(uploadBody);
+        detail = parsed.message || parsed.error || parsed.error_description || uploadBody;
+      } catch (_) {}
+      throw new Error(
+        "UPLOAD REST " + uploadResponse.status +
+        " / SDK " + (sdkError.statusCode || sdkError.status || "ERRO") +
+        " | " + (sdkError.message || detail || "Falha no Storage").slice(0, 260)
+      );
+    }
+    uploaded = sdkUpload;
+  } else {
+    try { uploaded = JSON.parse(uploadBody); }
+    catch (_) { throw new Error("Upload respondeu sem JSON válido: " + uploadBody.slice(0, 200)); }
+  }
 
 
   const { data, error: urlError } = await db.storage
