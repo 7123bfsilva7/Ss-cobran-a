@@ -1198,3 +1198,203 @@ select:focus-visible {
   text-align: center;
 }
 .empty-state p { margin: 0; font-size: 13px; }
+
+
+/* =========================================================
+   SS COBRANÇAS — IDENTIDADE PEROLADA, AZUL-MANTO E OURO
+   Direção visual: marfim perolado, azul profundo e ouro suave
+========================================================= */
+:root {
+  color-scheme: light;
+  --bg: #F3E9D9;
+  --bg-soft: #FBF7F0;
+  --card: #FFFCF7;
+  --card-light: #E9E0D3;
+  --gold: #C99A45;
+  --gold-light: #D8B66F;
+  --gold-dark: #A97A2F;
+  --text: #203246;
+  --muted: #718092;
+  --border: rgba(32,50,70,.11);
+  --green: #557B61;
+  --red: #965B61;
+  --radius: 20px;
+  --shadow: 0 9px 26px rgba(47,55,62,.07);
+  --color-gold: #C99A45;
+  --color-green: #557B61;
+  --color-red: #965B61;
+  --color-purple: #71809B;
+  --color-blue: #547A9D;
+  --color-orange: #B78343;
+  --color-pink: #A87578;
+}
+
+html, body {
+  background: var(--bg);
+  color: var(--text);
+}
+body {
+  background:
+    radial-gradient(ellipse at 50% -15%, rgba(255,255,255,.8), transparent 58%),
+    var(--bg);
+}
+.app-shell { background: transparent; }
+#app { padding-top: max(8px, env(safe-area-inset-top)); }
+.app-page { gap: 17px; }
+.topbar {
+  position: relative;
+  min-height: 116px;
+  margin: 0 -18px 2px;
+  padding: 22px 20px 25px;
+  overflow: hidden;
+  border: 1px solid rgba(255,255,255,.14);
+  border-radius: 0 0 26px 26px;
+  background:
+    radial-gradient(circle at 88% 10%, rgba(216,182,111,.24), transparent 32%),
+    linear-gradient(125deg, #173D62 0%, #244C70 58%, #315C7C 100%);
+  box-shadow: 0 10px 25px rgba(23,61,98,.15);
+}
+.topbar::after {
+  content: "";
+  position: absolute;
+  width: 190px;
+  height: 190px;
+  right: -78px;
+  top: -110px;
+  border: 1px solid rgba(239,218,177,.24);
+  border-radius: 50%;
+  box-shadow: 0 0 0 16px rgba(239,218,177,.035), 0 0 0 34px rgba(239,218,177,.025);
+  pointer-events: none;
+}
+.topbar > div, .topbar > button { position: relative; z-index: 1; }
+.topbar h1, .brand h1 { color: #FFFCF7; }
+.topbar h1 span, .brand h1 span { color: #E4C88E; }
+.topbar .eyebrow { color: #E4C88E; }
+.profile-button {
+  border: 1px solid rgba(232,207,158,.45);
+  border-radius: 16px;
+  background: rgba(255,252,247,.12);
+  color: #FFF9EF;
+  box-shadow: none;
+}
+.section-heading h2, .section-heading h3, .panel h2, .panel h3 { color: #203246; }
+.eyebrow { color: #A77C3D; }
+.panel, .summary-card, .today-card, .client, .preview-card, .auth-card {
+  border: 1px solid rgba(32,50,70,.09);
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+.panel { padding: 19px; }
+.today-card {
+  background:
+    radial-gradient(circle at 100% 0%, rgba(201,154,69,.12), transparent 43%),
+    linear-gradient(145deg, #FFFCF7, #F8F1E6);
+}
+.today-card > strong { color: #173D62; }
+.today-card > span, .today-card > p, .summary-card span { color: #718092; }
+.summary-card strong { color: #244C70; }
+.primary-btn {
+  background: linear-gradient(135deg, #D8B66F, #C99A45);
+  color: #203246;
+  box-shadow: 0 5px 14px rgba(169,122,47,.15);
+}
+.secondary-btn {
+  border: 1px solid rgba(32,50,70,.12);
+  background: #F1E9DD;
+  color: #24415D;
+}
+.danger-btn { background: rgba(150,91,97,.12); color: #965B61; }
+.shortcut-grid button {
+  border: 1px solid rgba(32,50,70,.09);
+  background: #FFFCF7;
+  color: #24415D;
+  box-shadow: 0 5px 16px rgba(47,55,62,.045);
+}
+.shortcut-grid button span {
+  background: #F2E8D8;
+  color: #A77C3D;
+  box-shadow: none;
+}
+.calendar-day {
+  border: 1px solid rgba(32,50,70,.10);
+  background: #FFFCF7;
+  color: #203246;
+  box-shadow: 0 3px 9px rgba(47,55,62,.035);
+}
+.calendar-day small { color: #718092; }
+.calendar-day .calendar-dot { background: #C99A45; box-shadow: none; }
+.calendar-day.selected {
+  border-color: #C99A45;
+  background: linear-gradient(160deg, #F4E7CE, #FFFCF7);
+  box-shadow: inset 0 0 0 1px rgba(201,154,69,.22), 0 5px 15px rgba(47,55,62,.07);
+}
+.calendar-selection {
+  border-color: rgba(32,50,70,.10);
+  background: #FFFCF7;
+  box-shadow: var(--shadow);
+}
+.calendar-selection-heading strong { color: #173D62; }
+.calendar-selection-heading small, .calendar-selection-heading span { color: #718092; }
+.calendar-charge { background: #FBF7F0; }
+.calendar-charge > button {
+  background: #D8B66F;
+  color: #203246;
+}
+.pill { background: rgba(201,154,69,.14); color: #946B31; }
+.pill.paid, .status-received { background: rgba(85,123,97,.13); color: #557B61; }
+.pill.pending, .status-rebote { background: rgba(201,154,69,.14); color: #946B31; }
+.status-overdue { background: rgba(150,91,97,.12); color: #965B61; }
+input, select, textarea {
+  border: 1px solid rgba(32,50,70,.14);
+  background: #FFFCF7;
+  color: #203246;
+}
+input::placeholder, textarea::placeholder { color: #929DA8; }
+input:focus, select:focus, textarea:focus {
+  border-color: #C99A45;
+  box-shadow: 0 0 0 3px rgba(201,154,69,.13);
+}
+input[type="date"] { color-scheme: light; }
+input[type="checkbox"] { accent-color: #C99A45; }
+label { color: #607184; }
+.preview-card { background: #F7F0E5; }
+.preview-card span { color: #718092; }
+.preview-card strong { color: #173D62; }
+.row { border-color: rgba(32,50,70,.09); background: #F8F3EB; }
+.row small { color: #718092; }
+.row button { border-color: rgba(201,154,69,.25); background: rgba(201,154,69,.12); color: #946B31; }
+.setting-row { border-bottom-color: rgba(32,50,70,.10); }
+.setting-row strong { color: #203246; }
+.setting-row small { color: #718092; }
+.switch { background: #C4C9CE; }
+.switch.active { background: #66846C; }
+.bottom-nav {
+  border: 1px solid rgba(32,50,70,.12);
+  background: rgba(255,252,247,.96);
+  box-shadow: 0 10px 32px rgba(38,48,59,.15);
+}
+.bottom-nav button { color: #718092; }
+.bottom-nav button.active {
+  background: rgba(201,154,69,.15);
+  color: #244C70;
+  box-shadow: inset 0 0 0 1px rgba(201,154,69,.13);
+}
+.auth-screen { justify-content: center; }
+.brand h1 { color: #173D62; }
+.brand h1 span { color: #A77C3D; }
+.brand p { color: #718092; }
+.brand-icon {
+  border: 1px solid rgba(201,154,69,.28);
+  background: linear-gradient(145deg, #244C70, #173D62);
+  color: #E4C88E;
+  box-shadow: 0 8px 22px rgba(23,61,98,.16);
+}
+.auth-card h2 { color: #203246; }
+.message { color: #946B31; }
+#profilePanel { background: #FFFCF7; }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible {
+  outline-color: #C99A45;
+}
+@media (max-width: 390px) {
+  .topbar { margin-right: -13px; margin-left: -13px; }
+}
