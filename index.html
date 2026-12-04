@@ -68,19 +68,32 @@
         <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.8 20c.7-4 3.1-6 7.2-6s6.5 2 7.2 6"/></svg>
       </button>
 
-      <!-- PERFIL -->
-      <section id="profilePanel" class="panel hidden">
-        <h2>Meu perfil</h2>
-        <p id="profileEmail"></p>
+      <!-- PERFIL: PÁGINA INDEPENDENTE -->
+      <section id="page-profile" class="app-page hidden">
+        <div class="section-heading profile-page-heading">
+          <div>
+            <span class="eyebrow">CONTA</span>
+            <h2>Meu perfil</h2>
+          </div>
+          <button class="secondary-btn profile-back" type="button" data-page="home">Voltar</button>
+        </div>
 
-        <label for="profileName">Nome</label>
-        <input id="profileName" type="text" placeholder="Seu nome">
+        <div class="panel profile-page-card">
+          <div class="profile-photo-area">
+            <img id="profileAvatar" class="profile-avatar hidden" alt="Foto do perfil">
+            <div id="profileAvatarFallback" class="profile-avatar-fallback">SS</div>
+            <label class="secondary-btn profile-photo-button" for="profilePhotoInput">Alterar foto</label>
+            <input id="profilePhotoInput" class="profile-photo-input" type="file" accept="image/*">
+            <small>Foto quadrada, ajustada automaticamente.</small>
+          </div>
 
-        <button id="saveProfile" class="primary-btn" type="button">
-          Salvar perfil
-        </button>
+          <p id="profileEmail"></p>
+          <label for="profileName">Nome</label>
+          <input id="profileName" type="text" placeholder="Seu nome">
+          <button id="saveProfile" class="primary-btn" type="button">Salvar perfil</button>
+        </div>
 
-        <div class="passkey-settings">
+        <div class="panel passkey-settings">
           <h3>Segurança</h3>
           <p>Cadastre uma chave de acesso para entrar com Face ID neste iPhone.</p>
           <button id="registerPasskey" class="secondary-btn" type="button">
@@ -89,17 +102,15 @@
           <p id="passkeyProfileMsg" class="message" aria-live="polite"></p>
         </div>
 
-        <label for="newPassword">Nova senha</label>
-        <input id="newPassword" type="password"
-          autocomplete="new-password" placeholder="Nova senha">
+        <div class="panel">
+          <h3>Alterar senha</h3>
+          <label for="newPassword">Nova senha</label>
+          <input id="newPassword" type="password"
+            autocomplete="new-password" placeholder="Nova senha">
+          <button id="changePassword" class="secondary-btn" type="button">Alterar senha</button>
+        </div>
 
-        <button id="changePassword" class="secondary-btn" type="button">
-          Alterar senha
-        </button>
-
-        <button id="logout" class="danger-btn" type="button">
-          Desconectar
-        </button>
+        <button id="logout" class="danger-btn" type="button">Desconectar</button>
       </section>
 
       <!-- HOME -->
