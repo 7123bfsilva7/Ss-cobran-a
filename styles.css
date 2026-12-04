@@ -1943,3 +1943,20 @@ button:active, .calendar-day:active {
     background-size:cover, auto 118vh !important;
   }
 }
+
+
+/* HOME: reservar a área superior para o rosto de Nossa Senhora */
+@media (max-width: 600px) {
+  #page-home.app-page {
+    padding-top: clamp(220px, 30vh, 270px) !important;
+    gap: 18px !important;
+  }
+  #page-home > .section-heading:first-child {
+    margin-top: 0 !important;
+  }
+}
+@media (min-width: 601px) {
+  #page-home.app-page {
+    padding-top: 190px !important;
+  }
+}
