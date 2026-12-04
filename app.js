@@ -1104,8 +1104,7 @@ async function sendThermalReceiptToPractiPrint({
   const blob = await new Promise((resolve, reject) =>
     canvas.toBlob(value => value ? resolve(value) : reject(new Error("Não foi possível preparar a imagem do cupom.")), "image/png")
   );
-  const safeId = String(documentId).replace(/[^a-zA-Z0-9_-]/g, "");
-  const filePath = `${currentUser.id}/${safeId}.png`;
+  const filePath = `${currentUser.id}/current-receipt.png`;
   status.textContent = "Enviando cupom para impressão…";
   const { error: uploadError } = await db.storage
     .from("thermal-print-jobs")
