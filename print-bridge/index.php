@@ -65,8 +65,23 @@ if ($method === 'POST' && $path === '/upload') {
   $contentType = strtolower(trim(explode(';', $_SERVER['CONTENT_TYPE'] ?? '')[0]));
   if ($contentType !== 'image/png') jsonResponse(415, ['error' => 'Envie o recibo em PNG.']);
   $png = file_get_contents('php://input');
-  if ($png === false || strlen($png) < 100 || strlen($png) > 20 * 1024 * 1024 || substr($png, 0, 8) !== "\x89PNG\r\n\x1a\n") {
-    jsonResponse(400, ['error' => 'Imagem PNG inválida ou acima de 20 MB.']);
+  $pngLength = is_string($png) ? strlen($png) : 0;
+  $pngSignatureOk = $pngLength >= 8 && substr($png, 0, 8) === "\x89PNG\r\n\x1a\n";
+  if (!is_string($png) || $pngLength < 8 || $pngLength > 20 * 1024 * 1024) {
+    jsonResponse(400, [
+      'error' => 'O servidor recebeu uma imagem vazia ou acima de 20 MB.',
+      'received_bytes' => $pngLength,
+      'content_type' => $contentType,
+      'png_signature' => $pngSignatureOk
+    ]);
+  }
+  if (!$pngSignatureOk) {
+    jsonResponse(415, [
+      'error' => 'O conteúdo recebido não possui assinatura PNG válida.',
+      'received_bytes' => $pngLength,
+      'first_bytes_hex' => bin2hex(substr($png, 0, 12)),
+      'content_type' => $contentType
+    ]);
   }
 
   if (!is_dir($jobsDir) && !@mkdir($jobsDir, 0700, true) && !is_dir($jobsDir)) {
