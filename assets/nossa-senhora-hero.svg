@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1100" role="img" aria-labelledby="title desc">
+<title id="title">Nossa Senhora, luz e proteção</title><desc id="desc">Ilustração artística em azul royal e ouro, com Nossa Senhora em oração e halo luminoso.</desc>
+<defs>
+ <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#102C49"/><stop offset=".55" stop-color="#1D4B76"/><stop offset="1" stop-color="#071B31"/></linearGradient>
+ <radialGradient id="glow"><stop stop-color="#FFF4C9" stop-opacity=".98"/><stop offset=".25" stop-color="#F8D88E" stop-opacity=".62"/><stop offset="1" stop-color="#E8B85C" stop-opacity="0"/></radialGradient>
+ <linearGradient id="mantle" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#367EB0"/><stop offset=".45" stop-color="#164A7C"/><stop offset="1" stop-color="#082B50"/></linearGradient>
+ <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#FFF0BD"/><stop offset=".5" stop-color="#D8A84E"/><stop offset="1" stop-color="#9B6728"/></linearGradient>
+ <linearGradient id="veil" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#F5E5C8"/><stop offset="1" stop-color="#BCA98D"/></linearGradient>
+ <filter id="blur"><feGaussianBlur stdDeviation="22"/></filter>
+ <filter id="shadow"><feGaussianBlur stdDeviation="10"/></filter>
+</defs>
+<rect width="900" height="1100" fill="url(#bg)"/>
+<circle cx="470" cy="430" r="410" fill="url(#glow)" opacity=".9"/>
+<g stroke="#F6D58D" stroke-opacity=".52" stroke-width="3">
+ <path d="M450 20V1080M40 430H860M160 140L740 900M760 130L140 920M40 760L850 250M80 260L820 800"/>
+</g>
+<g fill="none" stroke="url(#gold)">
+ <circle cx="460" cy="420" r="305" stroke-width="7" opacity=".9"/>
+ <circle cx="460" cy="420" r="326" stroke-width="2" opacity=".7"/>
+ <circle cx="460" cy="420" r="350" stroke-width="1.5" stroke-dasharray="3 16" opacity=".8"/>
+</g>
+<circle cx="460" cy="420" r="290" fill="url(#glow)" opacity=".32" filter="url(#blur)"/>
+<g fill="#F9DE9C">
+ <circle cx="140" cy="360" r="9"/><circle cx="735" cy="300" r="7"/><circle cx="220" cy="680" r="6"/><circle cx="760" cy="700" r="10"/><circle cx="610" cy="140" r="5"/><circle cx="330" cy="180" r="6"/>
+</g>
+<!-- Manto -->
+<path d="M250 1080Q285 835 330 675Q350 560 360 430Q390 290 470 265Q560 285 590 430Q610 570 640 675Q710 830 760 1080Z" fill="url(#mantle)" stroke="#D7AD62" stroke-width="8"/>
+<path d="M350 420Q385 290 470 265Q555 290 590 420Q540 390 500 380Q430 380 350 420Z" fill="url(#veil)" stroke="#D6B16E" stroke-width="5"/>
+<!-- Face and veil -->
+<path d="M397 340Q408 250 475 235Q545 250 555 345Q548 430 480 475Q410 432 397 340Z" fill="url(#veil)" stroke="#B89A70" stroke-width="4"/>
+<path d="M392 325Q400 220 475 205Q555 224 565 330Q535 278 505 273Q465 292 392 325Z" fill="#E9D9BD" stroke="#D8B878" stroke-width="5"/>
+<path d="M415 355Q440 345 460 358M495 358Q520 345 535 355" fill="none" stroke="#8D6B52" stroke-width="4" stroke-linecap="round"/>
+<path d="M475 365Q466 388 480 392" fill="none" stroke="#A77C5B" stroke-width="3" stroke-linecap="round"/>
+<path d="M448 415Q480 430 510 410" fill="none" stroke="#9B6D55" stroke-width="4" stroke-linecap="round"/>
+<!-- folded hands -->
+<path d="M420 485Q455 460 480 490Q510 465 535 490L520 635Q480 660 440 630Z" fill="url(#veil)" stroke="#B89A70" stroke-width="5"/>
+<path d="M465 490Q450 540 435 590M485 490Q505 540 520 590" fill="none" stroke="#A98968" stroke-width="7" stroke-linecap="round"/>
+<!-- robe ornament -->
+<path d="M305 720Q450 810 695 705M280 855Q470 950 720 850" fill="none" stroke="#E2BD70" stroke-width="5" opacity=".8"/>
+<g fill="none" stroke="#F2D58F" stroke-width="4" opacity=".9">
+ <path d="M360 670l18 28 32-4-18 27 8 32-29-17-29 17 8-32-18-27 32 4z"/>
+ <path d="M600 690l12 20 23-3-13 19 6 23-21-12-21 12 6-23-13-19 23 3z"/>
+ <path d="M465 790l15 24 27-4-16 22 6 27-32-17-32 17 6-27-16-22 27 4z"/>
+</g>
+<path d="M250 1080Q450 1010 760 1080" fill="none" stroke="#E4C17C" stroke-width="8"/>
+</svg>
