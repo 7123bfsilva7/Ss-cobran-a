@@ -1,9 +1,9 @@
 FROM php:8.3-apache
 RUN apt-get update && apt-get install -y --no-install-recommends libcurl4-openssl-dev && docker-php-ext-install opcache curl && rm -rf /var/lib/apt/lists/*
 RUN a2enmod rewrite headers
-COPY apache.conf /etc/apache2/conf-available/print-bridge.conf
+COPY print-bridge/apache.conf /etc/apache2/conf-available/print-bridge.conf
 RUN a2enconf print-bridge
-COPY index.php /var/www/html/index.php
+COPY print-bridge/index.php /var/www/html/index.php
 RUN mkdir -p /var/www/html/jobs && chown -R www-data:www-data /var/www/html/jobs
 ENV PORT=10000
 EXPOSE 10000
