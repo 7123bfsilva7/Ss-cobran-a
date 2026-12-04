@@ -1231,6 +1231,17 @@ async function saveNotificationPreference(field) {
   }
 }
 
+// Os três controles precisam de listeners explícitos para responder ao toque.
+$("notificationsMasterToggle")?.addEventListener("click", () => {
+  saveNotificationPreference("general_enabled");
+});
+$("morningToggle")?.addEventListener("click", () => {
+  saveNotificationPreference("morning_enabled");
+});
+$("eveningToggle")?.addEventListener("click", () => {
+  saveNotificationPreference("evening_enabled");
+});
+
 /* =====================================================
    WEB PUSH — PRESERVADO
 ===================================================== */
