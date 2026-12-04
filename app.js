@@ -2134,29 +2134,22 @@ async function init() {
     return;
   }
 
-  const { data, error } = await db.auth.getSession();
+  // Sempre inicia bloqueado. A sessão do Supabase pode continuar salva,
+  // mas nunca deve liberar a interface automaticamente após recarregar o app.
+  showApp(false);
+  currentUser = null;
+
+  const { error } = await db.auth.getSession();
 
   if (error) {
     msg("authmsg", error.message);
-    showApp(false);
     return;
   }
 
-  if (data.session) {
-    currentUser = data.session.user;
-    showApp(true);
-    await load();
-  } else {
-    showApp(false);
-  }
-
-  db.auth.onAuthStateChange((_event, session) => {
-    if (session) {
-      currentUser = session.user;
-      showApp(true);
-
-      setTimeout(() => load(), 0);
-    } else {
+  // A sessão existente é mantida para permitir a autenticação por Passkey
+  // ou senha, mas eventos de inicialização/renovação não desbloqueiam o app.
+  db.auth.onAuthStateChange((event) => {
+    if (event === "SIGNED_OUT") {
       currentUser = null;
       records = [];
       routes = [];
