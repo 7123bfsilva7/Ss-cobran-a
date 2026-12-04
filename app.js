@@ -702,154 +702,233 @@ function renderClients() {
 function generateCustomerPromissoryNote(customerId) {
   const customer = records.find(item => item.id === customerId);
   if (!customer) return;
-
-  const installments = (customer.sales || []).flatMap(sale =>
-    (sale.installments || []).map(item => ({ ...item, sale }))
-  );
+  const installments = (customer.sales || []).flatMap(sale => (sale.installments || []).map(item => ({ ...item, sale })));
   if (!installments.length) {
     alert("Este cliente ainda não possui notas cadastradas para gerar o documento.");
     return;
   }
-
   const total = installments.reduce((sum, item) => sum + Number(item.amount || 0), 0);
   const dueDates = installments.map(item => item.due_date).filter(Boolean).sort();
   const dueDate = dueDates[dueDates.length - 1];
   const issued = today();
-  const amountText = brl(total);
   const cnpj = "46.983.352/0001-05";
   const creditor = "Bruno Henrique Alves da Silva Filho";
   const paymentPlace = "Santo Antônio do Monte - MG";
+  const signedAt = new Date();
+  const signatureDateTime = signedAt.toLocaleString("pt-BR");
+  const documentId = "SS-PROM-" + signedAt.getTime().toString(36).toUpperCase();
+  const safeName = String(customer.name || "cliente").toLowerCase().normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-");
+  const fileName = "promissoria-assinada-" + safeName + ".pdf";
 
   const pdfWindow = window.open("", "_blank");
   if (!pdfWindow) {
-    alert("O navegador bloqueou a abertura do documento. Permita pop-ups para este site e tente novamente.");
+    alert("O navegador bloqueou a abertura. Permita pop-ups para o SS Cobranças e tente novamente.");
     return;
   }
-
   pdfWindow.document.open();
-  pdfWindow.document.write(`<!doctype html>
-<html lang="pt-BR"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Nota promissória - ${esc(customer.name)}</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#fff;color:#111;font-family:Arial,sans-serif;padding:22px}
-main{max-width:520px;margin:8vh auto;text-align:center;border:1px solid #bbb;padding:28px 20px}
-h2{font-size:20px;margin:0 0 10px}p{color:#444;line-height:1.5}
-a{display:flex;align-items:center;justify-content:center;min-height:48px;margin-top:18px;background:#111;color:#fff;text-decoration:none;font-weight:700}
-</style></head><body><main><h2>Preparando nota promissória</h2><p>Gerando o documento em PDF…</p></main>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"><\/script>
-</body></html>`);
+  pdfWindow.document.write('<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Assinatura da promissória</title><style>*{box-sizing:border-box}body{margin:0;padding:18px;background:#f2f2f2;color:#111;font-family:Arial,sans-serif}main{max-width:480px;margin:0 auto;background:#fff;padding:18px;border-radius:12px}h2{font-size:20px;margin:0 0 8px}p{font-size:14px;line-height:1.45}.summary{background:#f4f1fa;padding:12px;border-radius:9px;margin:14px 0}canvas{display:block;width:100%;height:180px;border:2px dashed #888;border-radius:8px;background:#fff;touch-action:none}label{display:flex;gap:9px;align-items:flex-start;font-size:13px;line-height:1.4;margin:14px 0}input{width:19px;height:19px;flex:0 0 auto}.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}button,a{display:block;border:0;border-radius:8px;padding:14px;text-align:center;font-size:14px;font-weight:700;text-decoration:none;background:#5423a8;color:#fff}button.secondary{background:#e8e8e8;color:#222}button:disabled{opacity:.45}small{color:#555;line-height:1.4}</style></head><body><main><h2>Assinatura da nota promissória</h2><p>Peça ao cliente para conferir os dados e assinar no espaço abaixo, usando o dedo.</p><div class="summary"><strong>' + esc(customer.name || "Cliente") + '</strong><br>Valor total: <strong>' + brl(total) + '</strong><br>Vencimento final: <strong>' + dateBR(dueDate) + '</strong><br>Credor: ' + esc(creditor) + '</div><canvas id="signature" aria-label="Campo para assinatura"></canvas><div class="actions"><button class="secondary" id="clearSignature" type="button">Limpar assinatura</button><button id="confirmSignature" type="button" disabled>Gerar promissória assinada</button></div><label><input id="consent" type="checkbox"><span>Declaro que conferi os dados, reconheço o compromisso financeiro descrito nesta promissória e concordo em assiná-la eletronicamente.</span></label><small>A assinatura será inserida como imagem no PDF, junto da data e hora. A assinatura desenhada não é, por si só, certificação digital nem garante automaticamente validade jurídica. Guarde o PDF original e o histórico do envio ao cliente.</small><div id="status" role="status"></div></main><script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"><\/script></body></html>');
   pdfWindow.document.close();
 
-  const generate = () => {
+  const canvas = pdfWindow.document.getElementById("signature");
+  const ctx = canvas.getContext("2d");
+  const consent = pdfWindow.document.getElementById("consent");
+  const confirmButton = pdfWindow.document.getElementById("confirmSignature");
+  const status = pdfWindow.document.getElementById("status");
+  let drawing = false;
+  let hasSignature = false;
+  const resizeCanvas = () => {
+    const rect = canvas.getBoundingClientRect();
+    const ratio = pdfWindow.devicePixelRatio || 1;
+    canvas.width = Math.round(rect.width * ratio);
+    canvas.height = Math.round(rect.height * ratio);
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.lineWidth = 2.2;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = "#111";
+  };
+  resizeCanvas();
+  const point = event => {
+    const rect = canvas.getBoundingClientRect();
+    return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+  };
+  canvas.addEventListener("pointerdown", event => {
+    event.preventDefault();
+    drawing = true;
+    canvas.setPointerCapture?.(event.pointerId);
+    const p = point(event);
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+  });
+  canvas.addEventListener("pointermove", event => {
+    if (!drawing) return;
+    event.preventDefault();
+    const p = point(event);
+    ctx.lineTo(p.x, p.y);
+    ctx.stroke();
+    hasSignature = true;
+    confirmButton.disabled = !(hasSignature && consent.checked);
+  });
+  const stopDrawing = () => { drawing = false; };
+  canvas.addEventListener("pointerup", stopDrawing);
+  canvas.addEventListener("pointercancel", stopDrawing);
+  pdfWindow.document.getElementById("clearSignature").addEventListener("click", () => {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    hasSignature = false;
+    confirmButton.disabled = true;
+  });
+  consent.addEventListener("change", () => {
+    confirmButton.disabled = !(hasSignature && consent.checked);
+  });
+
+  const generate = signatureData => {
     try {
       const jsPDF = pdfWindow.jspdf?.jsPDF;
-      if (!jsPDF) throw new Error("A biblioteca de PDF não carregou. Verifique sua conexão e tente novamente.");
+      if (!jsPDF) throw new Error("A biblioteca de PDF não carregou. Verifique sua conexão.");
       const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
       const pageWidth = doc.internal.pageSize.getWidth();
       const margin = 20;
       const width = pageWidth - margin * 2;
       let y = 24;
-
       doc.setDrawColor(35, 35, 35);
       doc.setLineWidth(0.5);
-      doc.rect(margin, 15, width, 255);
+      doc.rect(margin, 15, width, 267);
       doc.setFont("helvetica", "bold");
       doc.setFontSize(17);
-      doc.text("NOTA PROMISSÓRIA", pageWidth / 2, y, { align: "center" });
+      doc.text("NOTA PROMISSORIA", pageWidth / 2, y, { align: "center" });
       y += 11;
       doc.setFontSize(10);
       doc.setFont("helvetica", "normal");
       doc.text("Documento particular de compromisso de pagamento", pageWidth / 2, y, { align: "center" });
       y += 16;
-
       doc.setFont("helvetica", "bold");
       doc.setFontSize(12);
-      doc.text("Valor: " + amountText, margin + 7, y);
+      doc.text("Valor total: " + brl(total), margin + 7, y);
       y += 13;
-
       doc.setFont("helvetica", "normal");
       doc.setFontSize(10.5);
-      const paragraph = "No vencimento abaixo indicado, pagarei por este documento a " + creditor +
-        ", inscrito(a) no CNPJ sob nº " + cnpj + ", ou à sua ordem, a quantia de " + amountText +
-        ", referente ao compromisso financeiro assumido junto ao credor.";
+      const paragraph = "No vencimento abaixo indicado, o emitente declara que reconhece o compromisso de pagar a " + creditor +
+        ", inscrito no CNPJ sob nº " + cnpj + ", a quantia de " + brl(total) +
+        ", referente às compras e parcelas discriminadas neste documento.";
       const wrapped = doc.splitTextToSize(paragraph, width - 14);
       doc.text(wrapped, margin + 7, y);
-      y += wrapped.length * 5.5 + 12;
-
+      y += wrapped.length * 5.2 + 10;
       doc.setFont("helvetica", "bold");
+      doc.setFontSize(10);
       doc.text("DADOS DO EMITENTE (CLIENTE)", margin + 7, y);
       y += 8;
       doc.setFont("helvetica", "normal");
-      doc.text("Nome: " + String(customer.name || "—"), margin + 7, y);
-      y += 7;
-      doc.text("CPF: " + String(customer.cpf || "Não informado"), margin + 7, y);
-      y += 7;
-      doc.text("Telefone: " + String(customer.phone || "Não informado"), margin + 7, y);
-      y += 14;
-
+      doc.setFontSize(10);
+      doc.text("Nome: " + String(customer.name || "—"), margin + 7, y); y += 7;
+      doc.text("CPF: " + String(customer.cpf || "Não informado"), margin + 7, y); y += 7;
+      doc.text("Telefone: " + String(customer.phone || "Não informado"), margin + 7, y); y += 12;
       doc.setFont("helvetica", "bold");
-      doc.text("VENCIMENTO E PAGAMENTO", margin + 7, y);
-      y += 8;
+      doc.text("VENCIMENTO E PAGAMENTO", margin + 7, y); y += 8;
       doc.setFont("helvetica", "normal");
-      doc.text("Data de vencimento: " + dateBR(dueDate), margin + 7, y);
-      y += 7;
-      doc.text("Local de pagamento: " + paymentPlace, margin + 7, y);
-      y += 7;
-      doc.text("Data de emissão: " + dateBR(issued), margin + 7, y);
-      y += 17;
-
-      doc.text("Emitente: " + String(customer.name || "—"), margin + 7, y);
-      y += 24;
-      doc.setDrawColor(70, 70, 70);
-      doc.line(margin + 28, y, pageWidth - margin - 28, y);
-      y += 6;
+      doc.text("Data de vencimento final: " + dateBR(dueDate), margin + 7, y); y += 7;
+      doc.text("Local de pagamento: " + paymentPlace, margin + 7, y); y += 7;
+      doc.text("Data de emissão: " + dateBR(issued), margin + 7, y); y += 11;
+      doc.setFont("helvetica", "bold");
+      doc.text("PARCELAS", margin + 7, y); y += 7;
+      installments.sort((a,b) => String(a.due_date).localeCompare(String(b.due_date)));
+      doc.setFont("helvetica", "normal");
+      installments.forEach(item => {
+        const row = "Parcela " + item.installment_number + "/" + item.installment_count +
+          " — " + brl(item.amount) + " — venc. " + dateBR(item.due_date);
+        const lines = doc.splitTextToSize(row, width - 14);
+        doc.text(lines, margin + 7, y);
+        y += lines.length * 5 + 1;
+      });
+      y += 5;
+      doc.setFont("helvetica", "bold");
+      doc.text("DECLARAÇÃO DE COMPROMISSO E CONCORDÂNCIA", margin + 7, y); y += 7;
+      doc.setFont("helvetica", "normal");
       doc.setFontSize(9);
-      doc.text("Assinatura do emitente", pageWidth / 2, y, { align: "center" });
-      y += 13;
-
+      const declaration = "Declaro que conferi os dados, reconheço o valor e as parcelas acima descritos como compromisso financeiro assumido e me comprometo a realizar os pagamentos nos vencimentos indicados. Minha assinatura eletrônica (imagem) abaixo representa minha concordância com este registro.";
+      const declarationLines = doc.splitTextToSize(declaration, width - 14);
+      doc.text(declarationLines, margin + 7, y);
+      y += declarationLines.length * 4.5 + 5;
       doc.setFont("helvetica", "bold");
-      doc.setFontSize(8);
-      doc.text("CREDOR", margin + 7, y);
-      y += 5;
+      doc.setFontSize(9);
+      doc.text("ASSINATURA DO EMITENTE", pageWidth / 2, y, { align: "center" }); y += 3;
+      doc.addImage(signatureData, "PNG", pageWidth / 2 - 35, y, 70, 23);
+      y += 27;
+      doc.setDrawColor(70, 70, 70);
+      doc.line(margin + 28, y, pageWidth - margin - 28, y); y += 6;
       doc.setFont("helvetica", "normal");
-      doc.text(creditor, margin + 7, y);
-      y += 5;
-      doc.text("CNPJ: " + cnpj, margin + 7, y);
-
+      doc.setFontSize(8.5);
+      doc.text("Assinado por: " + String(customer.name || "Cliente"), margin + 7, y); y += 5;
+      doc.text("Data e hora: " + signatureDateTime, margin + 7, y); y += 5;
+      doc.text("Identificador: " + documentId, margin + 7, y); y += 8;
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(9);
+      doc.text("CREDOR", margin + 7, y); y += 6;
+      doc.setFont("helvetica", "normal");
+      doc.text(creditor, margin + 7, y); y += 6;
+      doc.text("CNPJ: " + cnpj, margin + 7, y); y += 6;
+      doc.text("Chave PIX (telefone): 37 99870-9378", margin + 7, y); y += 6;
       doc.setFontSize(7.5);
       doc.setTextColor(90, 90, 90);
-      const disclaimer = "Modelo informativo de compromisso de pagamento, gerado pelo SS Cobranças. Não possui assinatura eletrônica ou validação por terceiro. A validade jurídica depende do preenchimento correto, da assinatura e dos requisitos legais aplicáveis.";
+      const disclaimer = "Modelo particular de compromisso de pagamento. A assinatura desenhada é inserida como imagem e não corresponde, por si só, a certificado digital ou garantia automática de validade jurídica. Este documento não é cupom fiscal nem comprovante de quitação.";
       const note = doc.splitTextToSize(disclaimer, width - 14);
-      doc.text(note, margin + 7, 254);
+      doc.text(note, margin + 7, 270);
 
-      const fileName = "nota-promissoria-" + String(customer.name || "cliente").toLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").replace(/[^a-z0-9]+/g, "-") + ".pdf";
       const blob = doc.output("blob");
       const url = pdfWindow.URL.createObjectURL(blob);
-      pdfWindow.document.body.innerHTML = `<main style="max-width:520px;margin:8vh auto;text-align:center;font-family:Arial;padding:24px">
-<h2>Nota promissória pronta</h2><p>Confira o documento e use o botão abaixo para abrir ou compartilhar o PDF.</p>
-<a id="openPdf" href="${url}" target="_blank" style="display:block;padding:16px;background:#111;color:#fff;text-decoration:none;font-weight:bold">Abrir PDF</a>
-<p style="font-size:12px;color:#666">${esc(fileName)}</p></main>`;
-      pdfWindow.document.title = fileName;
-      const link = pdfWindow.document.getElementById("openPdf");
-      link.download = fileName;
-      link.click();
+      const actions = pdfWindow.document.createElement("div");
+      actions.className = "actions";
+      actions.style.cssText = "display:grid;gap:10px;margin-top:14px";
+      const openLink = pdfWindow.document.createElement("a");
+      openLink.href = url; openLink.target = "_blank"; openLink.download = fileName;
+      openLink.textContent = "Abrir promissória PDF";
+      openLink.style.cssText = "display:block;padding:15px;background:#111;color:#fff;text-align:center;text-decoration:none;font-weight:bold";
+      const shareButton = pdfWindow.document.createElement("button");
+      shareButton.type = "button"; shareButton.textContent = "Compartilhar / WhatsApp";
+      shareButton.style.cssText = "display:block;padding:15px;background:#5423a8;color:#fff;border:0;font-weight:bold";
+      actions.append(openLink, shareButton);
+      pdfWindow.document.querySelector("main").appendChild(actions);
+      shareButton.addEventListener("click", async () => {
+        try {
+          const file = new File([blob], fileName, { type: "application/pdf" });
+          if (pdfWindow.navigator.share && (!pdfWindow.navigator.canShare || pdfWindow.navigator.canShare({ files: [file] }))) {
+            await pdfWindow.navigator.share({ files: [file], title: "Promissória assinada - SS Variedades" });
+          } else {
+            status.textContent = "Compartilhamento de arquivo não disponível neste navegador. Abra o PDF e use Compartilhar > WhatsApp.";
+            pdfWindow.location.href = url;
+          }
+        } catch (error) {
+          if (error.name !== "AbortError") status.textContent = "Não foi possível compartilhar. Abra o PDF e use o menu Compartilhar.";
+        }
+      });
+      status.textContent = "Promissória assinada pronta. Use Compartilhar / WhatsApp para enviar a via digital ao cliente.";
+      canvas.style.display = "none";
+      pdfWindow.document.getElementById("clearSignature").style.display = "none";
+      confirmButton.style.display = "none";
+      consent.parentElement.style.display = "none";
     } catch (error) {
       console.error("Erro ao gerar nota promissória:", error);
-      pdfWindow.document.body.innerHTML = "<main style='font-family:Arial;padding:24px'><h2>Não foi possível gerar o PDF</h2><p>" + esc(error.message) + "</p></main>";
+      status.textContent = "Não foi possível gerar o PDF: " + error.message;
     }
   };
 
-  const started = Date.now();
-  const wait = () => {
-    if (pdfWindow.jspdf?.jsPDF) return generate();
-    if (Date.now() - started > 12000) {
-      pdfWindow.document.body.innerHTML = "<main style='font-family:Arial;padding:24px'><h2>Falha ao carregar o PDF</h2><p>Verifique a conexão e tente novamente.</p></main>";
-      return;
-    }
-    pdfWindow.setTimeout(wait, 200);
-  };
-  wait();
+  confirmButton.addEventListener("click", () => {
+    if (!hasSignature || !consent.checked) return;
+    confirmButton.disabled = true;
+    status.textContent = "Gerando promissória assinada…";
+    const signatureData = canvas.toDataURL("image/png");
+    const started = Date.now();
+    const wait = () => {
+      if (pdfWindow.jspdf?.jsPDF) return generate(signatureData);
+      if (Date.now() - started > 12000) {
+        confirmButton.disabled = false;
+        status.textContent = "Falha ao carregar o gerador de PDF. Verifique a conexão.";
+        return;
+      }
+      pdfWindow.setTimeout(wait, 200);
+    };
+    wait();
+  });
 }
 
 
