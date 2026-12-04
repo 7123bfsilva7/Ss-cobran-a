@@ -1104,17 +1104,26 @@ async function sendThermalReceiptToPractiPrint({
   const blob = await new Promise((resolve, reject) =>
     canvas.toBlob(value => value ? resolve(value) : reject(new Error("Não foi possível preparar a imagem do cupom.")), "image/png")
   );
-  const filePath = `${currentUser.id}/current-receipt.png`;
+  // Cada impressão usa um caminho exclusivo. Isso evita conflito de arquivo
+  // existente e dispensa permissões de UPDATE no Storage.
+  const printId = (window.crypto?.randomUUID?.() || (Date.now() + "-" + Math.random().toString(36).slice(2)));
+  const filePath = `${currentUser.id}/receipt-${printId}.png`;
   status.textContent = "Enviando cupom para impressão…";
-  const { error: uploadError } = await db.storage
+  const { data: uploaded, error: uploadError } = await db.storage
     .from("thermal-print-jobs")
-    .upload(filePath, blob, { contentType: "image/png", upsert: true });
-  if (uploadError) throw uploadError;
+    .upload(filePath, blob, { contentType: "image/png", upsert: false });
+  if (uploadError) {
+    console.error("Falha no upload do cupom térmico:", uploadError);
+    throw new Error("Erro ao enviar imagem (" + (uploadError.statusCode || uploadError.status || "Storage") + "): " + (uploadError.message || "verifique o bucket e as permissões."));
+  }
 
   const { data, error: urlError } = await db.storage
     .from("thermal-print-jobs")
-    .createSignedUrl(filePath, 900);
-  if (urlError) throw urlError;
+    .createSignedUrl(uploaded.path || filePath, 900);
+  if (urlError) {
+    console.error("Falha ao criar link do cupom térmico:", urlError);
+    throw new Error("Imagem enviada, mas não foi possível gerar o link (" + (urlError.statusCode || urlError.status || "Storage") + "): " + (urlError.message || "tente novamente."));
+  }
 
   const returnUrl = window.location.origin + window.location.pathname;
   const deepLink = "practiprint://print?url=" +
