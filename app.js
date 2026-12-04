@@ -1125,10 +1125,12 @@ async function sendThermalReceiptToPractiPrint({
     },
     body: blob
   });
-  const bridgeData = await bridgeResponse.json().catch(() => ({}));
+  const bridgeBody = await bridgeResponse.text();
+  let bridgeData = {};
+  try { bridgeData = JSON.parse(bridgeBody); } catch (_) {}
   if (!bridgeResponse.ok || !bridgeData.url) {
-    throw new Error("Serviço de impressão (" + bridgeResponse.status + "): " +
-      (bridgeData.error || "não foi possível preparar o recibo"));
+    const detail = bridgeData.error || bridgeBody.slice(0, 240) || "resposta vazia";
+    throw new Error("Ponte de impressão HTTP " + bridgeResponse.status + ": " + detail);
   }
 
   const returnUrl = "https://ss-cobranca.vercel.app/";
