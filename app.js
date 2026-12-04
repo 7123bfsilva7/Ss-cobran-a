@@ -1117,13 +1117,14 @@ async function sendThermalReceiptToPractiPrint({
     throw new Error("Sessão expirada. Entre novamente no aplicativo.");
   }
 
+  const uploadData = new FormData();
+  uploadData.append("receipt", blob, "SS-Cobrancas-recibo.png");
   const bridgeResponse = await fetch("https://ss-cobrancas-print-v2.onrender.com/upload", {
     method: "POST",
     headers: {
-      "Authorization": "Bearer " + sessionData.session.access_token,
-      "Content-Type": "image/png"
+      "Authorization": "Bearer " + sessionData.session.access_token
     },
-    body: blob
+    body: uploadData
   });
   const bridgeBody = await bridgeResponse.text();
   let bridgeData = {};
