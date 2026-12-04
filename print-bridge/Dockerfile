@@ -1,5 +1,5 @@
 FROM php:8.3-apache
-RUN docker-php-ext-install opcache
+RUN apt-get update && apt-get install -y --no-install-recommends libcurl4-openssl-dev && docker-php-ext-install opcache curl && rm -rf /var/lib/apt/lists/*
 RUN a2enmod rewrite headers
 COPY apache.conf /etc/apache2/conf-available/print-bridge.conf
 RUN a2enconf print-bridge
