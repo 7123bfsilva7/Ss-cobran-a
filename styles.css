@@ -2054,3 +2054,71 @@ input:focus, select:focus, textarea:focus {
     scroll-behavior: auto !important;
   }
 }
+
+
+/* =========================================================
+   SS COBRANÇAS — NAVEGAÇÃO SUAVE E RENDERIZAÇÃO LEVE
+   Transições curtas em GPU, sem esconder/mostrar com salto.
+========================================================= */
+#app { position: relative; }
+.app-page {
+  animation: none !important;
+  min-width: 0;
+  transform: translateZ(0);
+}
+.app-page.is-entering {
+  position: relative;
+  z-index: 1;
+  animation: ssSmoothPageEnter 260ms cubic-bezier(.22,.72,.2,1) both !important;
+  will-change: transform, opacity;
+}
+.app-page.is-leaving {
+  position: absolute;
+  z-index: 0;
+  top: 0;
+  left: 0;
+  right: 0;
+  width: 100%;
+  pointer-events: none;
+  animation: ssSmoothPageExit 220ms cubic-bezier(.4,0,.8,.3) both !important;
+  will-change: transform, opacity;
+}
+@keyframes ssSmoothPageEnter {
+  from { opacity: .72; transform: translate3d(16px,0,0); }
+  to   { opacity: 1; transform: translate3d(0,0,0); }
+}
+@keyframes ssSmoothPageExit {
+  from { opacity: 1; transform: translate3d(0,0,0); }
+  to   { opacity: .45; transform: translate3d(-10px,0,0); }
+}
+
+/* Resposta tátil imediata, sem reflow ou deslocamento exagerado. */
+button, a, .calendar-day {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+button:active, .calendar-day:active, .bottom-nav button:active {
+  transform: scale(.98);
+  transition-duration: 90ms !important;
+}
+
+/* Reduz o custo dos efeitos de vidro em telas pequenas, mantendo a estética. */
+@media (max-width: 600px) {
+  .panel, .summary-card, .client, .preview-card, .today-card,
+  .bottom-nav, .profile-floating, .shortcut-grid button,
+  input, select, textarea {
+    -webkit-backdrop-filter: blur(8px) !important;
+    backdrop-filter: blur(8px) !important;
+  }
+  body::before {
+    transform: none !important;
+  }
+}
+
+/* Respeita a preferência do sistema por movimento reduzido. */
+@media (prefers-reduced-motion: reduce) {
+  .app-page.is-entering, .app-page.is-leaving {
+    animation: none !important;
+    will-change: auto;
+  }
+}
