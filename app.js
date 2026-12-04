@@ -1594,81 +1594,150 @@ function exportNotesReportPdf() {
     msg("reportMessage", "Nenhuma nota encontrada no período selecionado.");
     return;
   }
+
   const generatedAt = new Date().toLocaleString("pt-BR");
   const period = [
     $("reportStartDate")?.value ? dateBR($("reportStartDate").value) : null,
     $("reportEndDate")?.value ? dateBR($("reportEndDate").value) : null
   ].filter(Boolean).join(" até ") || "Todas as datas";
-  const printWindow = window.open("", "_blank");
-  if (!printWindow) {
-    msg("reportMessage", "O navegador bloqueou a abertura do relatório. Permita pop-ups para este site e tente novamente.");
+
+  // A janela é aberta diretamente no clique para evitar bloqueio de pop-up no iPhone.
+  const pdfWindow = window.open("", "_blank");
+  if (!pdfWindow) {
+    msg("reportMessage", "O navegador bloqueou a abertura do PDF. Permita pop-ups para este site e tente novamente.");
     return;
   }
-  printWindow.document.open();
-  printWindow.document.write(`<!doctype html>
-<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Relatório de cobranças — SS Cobranças</title>
+
+  pdfWindow.document.open();
+  pdfWindow.document.write(`<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Relatório SS Cobranças</title>
 <style>
-@page{size:A4 portrait;margin:16mm 13mm}
-*{box-sizing:border-box}
-body{margin:0;padding:84px 14px 24px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;color:#eaf1fa;background:#071b30;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.report-toolbar{position:fixed;z-index:99;top:0;left:0;right:0;display:flex;gap:10px;align-items:center;padding:12px 14px;background:#101923;border-bottom:1px solid #52677c}
-.report-toolbar button,.report-toolbar a{flex:1;min-height:46px;display:flex;align-items:center;justify-content:center;border:1px solid #8b6d3c;border-radius:12px;background:#193b59;color:#fff;font-size:14px;font-weight:750;text-decoration:none}
-.report-toolbar .export{background:#9b7435;border-color:#d6b36d}
-.report-tip{font-size:12px;color:#d7e0eb;text-align:center;margin:0 0 14px}
-@media print{body{padding:0;background:#071b30!important}.report-toolbar,.report-tip{display:none!important}}
-.header{padding:22px 24px;border:1px solid #bd9145;border-radius:18px;background:linear-gradient(120deg,#0a2b4b,#173f63);margin-bottom:20px}
-.brand{font-size:10px;letter-spacing:3px;font-weight:800;color:#e5c27c}
-h1{font-size:25px;line-height:1.1;margin:8px 0 5px;color:#fff}
-.meta{font-size:11px;color:#cfdae8}
-.summary{display:flex;gap:10px;margin:0 0 20px}
-.metric{flex:1;padding:12px;border:1px solid #9c7d49;border-radius:12px;background:#102c49}
-.metric b{display:block;font-size:18px;color:#f0c66f;margin-top:5px}
-.metric span{font-size:10px;color:#d9e2ee}
-.report-section{margin:18px 0 24px;page-break-inside:avoid}
-.section-title{display:flex;align-items:center;justify-content:space-between;padding:10px 13px;border-radius:10px 10px 0 0;background:#173f63;border:1px solid #b9914c}
-.section-title h2{font-size:15px;margin:0;color:#fff}
-.section-title span{font-size:10px;color:#f3d38e}
-table{width:100%;border-collapse:collapse;table-layout:fixed;background:#10263e;border:1px solid #324a63}
-th{font-size:9px;text-transform:uppercase;letter-spacing:.4px;text-align:left;background:#0b2138;color:#edcd8b;padding:9px 7px}
-td{font-size:10px;padding:9px 7px;border-top:1px solid #344a60;overflow-wrap:anywhere;color:#f2f5fa}
-th:nth-child(1){width:29%}th:nth-child(2){width:22%}th:nth-child(3){width:21%}th:nth-child(4){width:28%}
-.empty{text-align:center;color:#aab8c8;padding:14px}
-.rebote .section-title{background:#584022;border-color:#ca9c52}
-.received .section-title{background:#214c3d;border-color:#6eac89}
-.overdue .section-title{background:#5a2c36;border-color:#c77a7a}
-.open .section-title{background:#24435e;border-color:#8ba9c4}
-.footer{font-size:9px;color:#a9b9ca;border-top:1px solid #52677c;padding-top:10px;margin-top:20px}
-@media print{.report-section{break-inside:avoid}.header,.metric,.section-title,th,td{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
-</style></head><body>
-<nav class="report-toolbar">
-<a href="#" id="reportBackButton">← Voltar ao aplicativo</a>
-<button class="export" id="reportPrintButton" type="button">Exportar PDF</button>
-</nav>
-<p class="report-tip">Para salvar no iPhone: toque em Exportar PDF e use Compartilhar → Salvar em Arquivos.</p>
-<header class="header"><div class="brand">SS VARIEDADES</div><h1>Relatório de cobranças</h1><div class="meta">SS Cobranças · Vencimentos: ${period}<br>Gerado em ${generatedAt}</div></header>
-<div class="summary">
-<div class="metric"><span>Rebotes</span><b>${groups.rebote.length}</b></div>
-<div class="metric"><span>Recebidos</span><b>${groups.received.length}</b></div>
-<div class="metric"><span>Vencidos</span><b>${groups.overdue.length}</b></div>
-<div class="metric"><span>Em aberto</span><b>${groups.open.length}</b></div>
-</div>
-${buildReportSection("Rebote",groups.rebote,"rebote")}
-${buildReportSection("Recebido",groups.received,"received")}
-${buildReportSection("Vencido",groups.overdue,"overdue")}
-${buildReportSection("Em aberto",groups.open,"open")}
-<div class="footer">Documento gerado pelo SS Cobranças · Total de registros: ${total}</div>
+body{margin:0;background:#071b30;color:#fff;font-family:-apple-system,BlinkMacSystemFont,Arial,sans-serif;padding:24px}
+main{max-width:520px;margin:10vh auto;text-align:center;background:#102c49;border:1px solid #9b7435;border-radius:18px;padding:28px 20px}
+h2{margin-top:0}p{color:#d7e0eb;line-height:1.5}
+button{width:100%;min-height:48px;margin-top:12px;border:0;border-radius:12px;background:#9b7435;color:#fff;font-size:16px;font-weight:750}
+</style></head><body><main>
+<h2>SS Cobranças</h2>
+<p id="pdfStatus">Preparando seu relatório em PDF…</p>
+<button id="pdfRetry" type="button" hidden>Tentar gerar novamente</button>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"><\/script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.4/jspdf.plugin.autotable.min.js"><\/script>
 </body></html>`);
-  printWindow.document.close();
-  printWindow.document.getElementById("reportBackButton")?.addEventListener("click", event => {
-    event.preventDefault();
-    printWindow.close();
-  });
-  printWindow.document.getElementById("reportPrintButton")?.addEventListener("click", () => {
-    printWindow.focus();
-    printWindow.print();
-  });
-  msg("reportMessage", "Relatório pronto.");
+  pdfWindow.document.close();
+
+  const reportData = {
+    generatedAt,
+    period,
+    groups: {
+      rebote: groups.rebote.map(item => [item.customer?.name || "—", item.customer?.phone || "—", routeNameForCustomer(item.customer), dateBR(item.due_date)]),
+      received: groups.received.map(item => [item.customer?.name || "—", item.customer?.phone || "—", routeNameForCustomer(item.customer), dateBR(item.due_date)]),
+      overdue: groups.overdue.map(item => [item.customer?.name || "—", item.customer?.phone || "—", routeNameForCustomer(item.customer), dateBR(item.due_date)]),
+      open: groups.open.map(item => [item.customer?.name || "—", item.customer?.phone || "—", routeNameForCustomer(item.customer), dateBR(item.due_date)])
+    }
+  };
+
+  const generatePdf = () => {
+    try {
+      const jsPDF = pdfWindow.jspdf?.jsPDF;
+      if (!jsPDF) throw new Error("A biblioteca de PDF não carregou. Verifique sua conexão e tente novamente.");
+      const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+      const pageWidth = doc.internal.pageSize.getWidth();
+      doc.setFillColor(7, 27, 48);
+      doc.rect(0, 0, pageWidth, 297, "F");
+      doc.setTextColor(229, 194, 124);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(10);
+      doc.text("SS VARIEDADES", 14, 18);
+      doc.setTextColor(255, 255, 255);
+      doc.setFontSize(20);
+      doc.text("Relatório de cobranças", 14, 29);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(9);
+      doc.setTextColor(210, 222, 235);
+      doc.text("Período: " + reportData.period, 14, 37);
+      doc.text("Gerado em: " + reportData.generatedAt, 14, 43);
+      doc.setFontSize(10);
+      doc.setTextColor(255, 255, 255);
+      doc.text("Rebotes: " + reportData.groups.rebote.length + "   Recebidos: " + reportData.groups.received.length + "   Vencidos: " + reportData.groups.overdue.length + "   Em aberto: " + reportData.groups.open.length, 14, 53);
+
+      const sections = [
+        ["REBOTЕ", reportData.groups.rebote, [190, 145, 75]],
+        ["RECEBIDOS", reportData.groups.received, [85, 160, 120]],
+        ["VENCIDOS", reportData.groups.overdue, [190, 90, 100]],
+        ["EM ABERTO", reportData.groups.open, [100, 145, 185]]
+      ];
+      let y = 62;
+      sections.forEach(([title, rows, tone]) => {
+        if (y > 250) { doc.addPage(); doc.setFillColor(7,27,48); doc.rect(0,0,pageWidth,297,"F"); y = 18; }
+        doc.setFillColor(...tone);
+        doc.roundedRect(14, y, pageWidth - 28, 8, 2, 2, "F");
+        doc.setTextColor(255,255,255);
+        doc.setFont("helvetica","bold");
+        doc.setFontSize(10);
+        doc.text(title + " (" + rows.length + ")", 17, y + 5.5);
+        y += 10;
+        if (typeof doc.autoTable !== "function") throw new Error("O módulo de tabelas não carregou. Verifique sua conexão e tente novamente.");
+        doc.autoTable({
+          startY: y,
+          head: [["Nome", "Telefone", "Rota", "Vencimento"]],
+          body: rows.length ? rows : [["Nenhum registro neste grupo.", "", "", ""]],
+          theme: "grid",
+          margin: { left: 14, right: 14 },
+          styles: { font: "helvetica", fontSize: 7.5, cellPadding: 2.2, textColor: [35,45,58], lineColor: [210,220,230] },
+          headStyles: { fillColor: [16,44,73], textColor: [240,205,139], fontStyle: "bold" },
+          alternateRowStyles: { fillColor: [239,243,247] },
+          columnStyles: { 0: { cellWidth: 48 }, 1: { cellWidth: 35 }, 2: { cellWidth: 42 }, 3: { cellWidth: "auto" } },
+          didDrawPage: () => {
+            doc.setFontSize(8);
+            doc.setTextColor(170,185,202);
+            doc.text("SS Cobranças · " + reportData.generatedAt, 14, 289);
+          }
+        });
+        y = doc.lastAutoTable.finalY + 9;
+      });
+
+      const blob = doc.output("blob");
+      const blobUrl = pdfWindow.URL.createObjectURL(blob);
+      pdfWindow.document.body.innerHTML = `<main style="max-width:520px;margin:10vh auto;text-align:center;background:#102c49;border:1px solid #9b7435;border-radius:18px;padding:28px 20px;color:#fff;font-family:Arial,sans-serif"><h2>PDF pronto</h2><p style="color:#d7e0eb;line-height:1.5">Toque no botão abaixo para abrir o documento. No visualizador do iPhone, use Compartilhar para salvar em Arquivos.</p><a id="openGeneratedPdf" href="${blobUrl}" style="display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:12px;background:#9b7435;color:#fff;text-decoration:none;font-weight:750">Abrir PDF</a></main>`;
+      pdfWindow.document.getElementById("openGeneratedPdf").click();
+      msg("reportMessage", "PDF gerado. Use Compartilhar no visualizador para salvar em Arquivos.");
+    } catch (error) {
+      console.error("Falha ao gerar PDF:", error);
+      const status = pdfWindow.document.getElementById("pdfStatus");
+      if (status) status.textContent = error.message || "Não foi possível gerar o PDF.";
+      const retry = pdfWindow.document.getElementById("pdfRetry");
+      if (retry) {
+        retry.hidden = false;
+        retry.onclick = generatePdf;
+      }
+      msg("reportMessage", error.message || "Não foi possível gerar o PDF.");
+    }
+  };
+
+  const waitForLibraries = () => {
+    if (pdfWindow.jspdf?.jsPDF) {
+      generatePdf();
+      return;
+    }
+    const status = pdfWindow.document.getElementById("pdfStatus");
+    if (status) status.textContent = "Carregando o gerador de PDF…";
+    let attempts = 0;
+    const check = () => {
+      attempts += 1;
+      if (pdfWindow.jspdf?.jsPDF) generatePdf();
+      else if (attempts < 40) pdfWindow.setTimeout(check, 250);
+      else {
+        if (status) status.textContent = "Não foi possível carregar o gerador de PDF. Verifique a internet e toque em tentar novamente.";
+        const retry = pdfWindow.document.getElementById("pdfRetry");
+        if (retry) { retry.hidden = false; retry.onclick = waitForLibraries; }
+      }
+    };
+    check();
+  };
+  waitForLibraries();
 }
 
 $("exportNotesPdf")?.addEventListener("click", () => openPage("report"));
