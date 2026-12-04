@@ -2143,3 +2143,16 @@ button:active, .calendar-day:active, .bottom-nav button:active {
 @media (prefers-reduced-motion: reduce) {
   .app-page.is-entering { animation: none !important; }
 }
+
+
+/* PERFIL EM PÁGINA PRÓPRIA */
+.profile-page-heading { align-items: center; }
+.profile-back { width: auto; min-width: 84px; }
+.profile-page-card { align-items: stretch; }
+.profile-photo-area { display:flex; flex-direction:column; align-items:center; gap:10px; padding:8px 0 16px; }
+.profile-avatar, .profile-avatar-fallback { width:112px; height:112px; border-radius:50%; object-fit:cover; border:3px solid var(--gold-light, #d8b45a); }
+.profile-avatar-fallback { display:flex; align-items:center; justify-content:center; background:var(--card); color:var(--gold-light, #d8b45a); font-size:34px; font-weight:900; }
+.profile-photo-button { display:inline-flex; align-items:center; justify-content:center; cursor:pointer; width:auto; min-width:140px; }
+.profile-photo-input { position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; }
+.profile-photo-area small { color:var(--muted); text-align:center; }
+#page-profile { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
