@@ -24,6 +24,8 @@ let notificationPreferences = {
   evening_enabled: true
 };
 
+let selectedCalendarDate = today();
+
 const brl = value =>
   Number(value || 0).toLocaleString("pt-BR", {
     style: "currency",
@@ -326,7 +328,6 @@ function renderSummary() {
     $("overdueTotal").textContent = brl(totals.overdue);
   }
 
-  // Compatibilidade com os indicadores da versão anterior.
   if ($("paidTotal")) {
     $("paidTotal").textContent = brl(totals.received);
   }
@@ -357,10 +358,50 @@ function renderSummary() {
 }
 
 /* =====================================================
-   COBRANÇAS DE HOJE
+   COBRANÇAS DE HOJE — PÁGINA COMPLETA
 ===================================================== */
 
+function ensureTodayPage() {
+  let page = $("page-today");
+
+  if (!page) {
+    page = document.createElement("section");
+    page.id = "page-today";
+    page.className = "app-page hidden today-page";
+
+    page.innerHTML = `
+      <div class="page-heading">
+        <button type="button" id="backFromToday" class="secondary-btn">
+          ← Voltar
+        </button>
+
+        <h2>Cobranças de hoje</h2>
+
+        <p>Notas com vencimento em ${dateBR(today())}</p>
+      </div>
+
+      <div class="summary-card today-summary">
+        <span>Total a receber hoje</span>
+        <strong id="todayPageTotal">R$ 0,00</strong>
+        <small id="todayPageCount">0 notas</small>
+      </div>
+
+      <div id="todayList"></div>
+    `;
+
+    $("app")?.appendChild(page);
+
+    $("backFromToday")?.addEventListener("click", () => {
+      openPage("home");
+    });
+  }
+
+  return page;
+}
+
 function renderToday() {
+  ensureTodayPage();
+
   const container = $("todayList");
   if (!container) return;
 
@@ -373,37 +414,62 @@ function renderToday() {
       a.customer.name.localeCompare(b.customer.name)
     );
 
-  container.innerHTML = items.map(item => `
-    <article class="client">
-      <strong>${esc(item.customer.name)}</strong>
-      <p>${brl(item.amount)}</p>
-      <small>${installmentSituation(item)}</small>
-      ${item.customer.phone ? `
-        <a target="_blank" rel="noopener"
-          href="https://wa.me/55${String(item.customer.phone).replace(/\D/g, "")}">
-          WhatsApp
-        </a>
-      ` : ""}
-    </article>
-  `).join("") || "<p>Nenhuma cobrança para hoje.</p>";
-}
-
-$("openToday")?.addEventListener("click", () => {
-  const items = allInstallments().filter(item =>
-    item.status !== "paid" &&
-    item.due_date === today()
-  );
-
   const total = items.reduce(
-    (sum, item) => sum + Number(item.amount),
+    (sum, item) => sum + Number(item.amount || 0),
     0
   );
 
-  alert(
-    `Cobranças de hoje\n\n` +
-    `${items.length} notas\n` +
-    `Total: ${brl(total)}`
+  msg("todayPageTotal", brl(total));
+
+  msg(
+    "todayPageCount",
+    `${items.length} ${items.length === 1 ? "nota" : "notas"}`
   );
+
+  container.innerHTML = items.map(item => `
+    <article class="client today-charge">
+      <div class="client-heading">
+        <h3>${esc(item.customer.name)}</h3>
+        <strong>${brl(item.amount)}</strong>
+      </div>
+
+      <p>Parcela ${item.installment_number} de ${item.installment_count}</p>
+      <p>Vencimento: ${dateBR(item.due_date)}</p>
+
+      <span class="pill pending">A receber</span>
+
+      <div class="today-actions">
+        ${item.customer.phone ? `
+          <a class="secondary-btn"
+            target="_blank"
+            rel="noopener"
+            href="https://wa.me/55${String(item.customer.phone).replace(/\D/g, "")}">
+            WhatsApp
+          </a>
+        ` : ""}
+
+        <button type="button"
+          data-pay="${item.id}"
+          data-status="${item.status}">
+          Marcar como recebida
+        </button>
+      </div>
+    </article>
+  `).join("") || `
+    <div class="empty-state">
+      <h3>Nenhuma cobrança para hoje</h3>
+      <p>Você não tem notas pendentes com vencimento nesta data.</p>
+    </div>
+  `;
+
+  container.querySelectorAll("[data-pay]").forEach(button => {
+    button.addEventListener("click", () => togglePayment(button));
+  });
+}
+
+$("openToday")?.addEventListener("click", () => {
+  renderToday();
+  openPage("today");
 });
 
 /* =====================================================
@@ -560,6 +626,7 @@ $("cancelClientForm")?.addEventListener("click", () => {
 
 function populateSelectors() {
   const routeSelect = $("clientRoute");
+
   if (routeSelect) {
     const selected = routeSelect.value;
 
@@ -573,6 +640,7 @@ function populateSelectors() {
   }
 
   const customerSelect = $("noteCustomer");
+
   if (customerSelect) {
     const selected = customerSelect.value;
 
@@ -879,7 +947,7 @@ $("routeForm")?.addEventListener("submit", async event => {
 });
 
 /* =====================================================
-   CALENDÁRIO SEMANAL
+   CALENDÁRIO SEMANAL — RESUMO ABAIXO
 ===================================================== */
 
 function renderCalendar() {
@@ -904,17 +972,20 @@ function renderCalendar() {
     );
 
     const total = items.reduce(
-      (sum, item) => sum + Number(item.amount),
+      (sum, item) => sum + Number(item.amount || 0),
       0
     );
 
     return `
       <button type="button"
-        class="calendar-day"
+        class="calendar-day ${selectedCalendarDate === dateKey ? "selected" : ""}"
         data-calendar-date="${dateKey}">
+
         <small>${name}</small>
         <strong>${date.getDate()}</strong>
+
         ${items.length ? '<span class="calendar-dot"></span>' : ""}
+
         <small>${brl(total)}</small>
       </button>
     `;
@@ -925,28 +996,52 @@ function renderCalendar() {
       showCalendarDay(button.dataset.calendarDate);
     });
   });
+
+  showCalendarDay(selectedCalendarDate, false);
 }
 
-function showCalendarDay(date) {
+function showCalendarDay(date, updateButtons = true) {
+  selectedCalendarDate = date;
+
+  const container = $("calendar");
+  if (!container) return;
+
+  if (updateButtons) {
+    container.querySelectorAll("[data-calendar-date]").forEach(button => {
+      button.classList.toggle(
+        "selected",
+        button.dataset.calendarDate === date
+      );
+    });
+  }
+
+  let summary = $("calendarSelection");
+
+  if (!summary) {
+    summary = document.createElement("div");
+    summary.id = "calendarSelection";
+    summary.className = "calendar-selection";
+
+    container.insertAdjacentElement("afterend", summary);
+  }
+
   const items = allInstallments().filter(item =>
     item.status !== "paid" &&
     item.due_date === date
   );
 
   const total = items.reduce(
-    (sum, item) => sum + Number(item.amount),
+    (sum, item) => sum + Number(item.amount || 0),
     0
   );
 
-  const detail = items.map(item =>
-    `${item.customer.name} — ${brl(item.amount)}`
-  ).join("\n");
-
-  alert(
-    `${dateBR(date)}\n` +
-    `Total a cobrar: ${brl(total)}\n\n` +
-    (detail || "Nenhuma cobrança neste dia.")
-  );
+  summary.innerHTML = `
+    <div>
+      <small>Vencimentos em ${dateBR(date)}</small>
+      <strong>${brl(total)}</strong>
+      <span>${items.length} ${items.length === 1 ? "nota pendente" : "notas pendentes"}</span>
+    </div>
+  `;
 }
 
 /* =====================================================
@@ -954,6 +1049,11 @@ function showCalendarDay(date) {
 ===================================================== */
 
 function openPage(page) {
+  if (page === "today") {
+    ensureTodayPage();
+    renderToday();
+  }
+
   document.querySelectorAll(".app-page").forEach(section => {
     section.classList.toggle(
       "hidden",
@@ -969,6 +1069,11 @@ function openPage(page) {
   });
 
   showElement("profilePanel", false);
+
+  window.scrollTo({
+    top: 0,
+    behavior: "smooth"
+  });
 }
 
 document.querySelectorAll("[data-page]").forEach(button => {
@@ -1223,7 +1328,6 @@ async function init() {
       currentUser = session.user;
       showApp(true);
 
-      // Evita aguardar consultas dentro do callback de autenticação.
       setTimeout(() => load(), 0);
     } else {
       currentUser = null;
