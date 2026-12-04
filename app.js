@@ -1594,22 +1594,26 @@ function exportNotesReportPdf() {
     msg("reportMessage", "Nenhuma nota encontrada no período selecionado.");
     return;
   }
-  msg("reportMessage", "Preparando relatório para salvar em PDF...");
   const generatedAt = new Date().toLocaleString("pt-BR");
   const period = [
     $("reportStartDate")?.value ? dateBR($("reportStartDate").value) : null,
     $("reportEndDate")?.value ? dateBR($("reportEndDate").value) : null
   ].filter(Boolean).join(" até ") || "Todas as datas";
-  // Renderiza o relatório dentro do próprio documento. O Safari no iPhone/PWA
-  // pode ignorar window.print() quando chamado em uma janela secundária.
-  const reportDocument = `<!doctype html>
+  const printWindow = window.open("", "_blank");
+  if (!printWindow) {
+    msg("reportMessage", "O navegador bloqueou a abertura do relatório. Permita pop-ups para este site e tente novamente.");
+    return;
+  }
+  printWindow.document.open();
+  printWindow.document.write(`<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Relatório de cobranças — SS Cobranças</title>
 <style>
 @page{size:A4 portrait;margin:16mm 13mm}
 *{box-sizing:border-box}
 body{margin:0;padding:84px 14px 24px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;color:#eaf1fa;background:#071b30;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.report-toolbar{position:fixed;z-index:99;top:0;left:0;right:0;display:flex;gap:10px;align-items:center;padding:12px max(14px,env(safe-area-inset-left)) 12px;background:#101923;border-bottom:1px solid #52677c;box-shadow:0 4px 18px #0008}
-.report-toolbar button{flex:1;min-height:46px;display:flex;align-items:center;justify-content:center;border:1px solid #8b6d3c;border-radius:12px;background:#193b59;color:#fff;font-size:14px;font-weight:750}
+.report-toolbar{position:fixed;z-index:99;top:0;left:0;right:0;display:flex;gap:10px;align-items:center;padding:12px 14px;background:#101923;border-bottom:1px solid #52677c}
+.report-toolbar button,.report-toolbar a{flex:1;min-height:46px;display:flex;align-items:center;justify-content:center;border:1px solid #8b6d3c;border-radius:12px;background:#193b59;color:#fff;font-size:14px;font-weight:750;text-decoration:none}
 .report-toolbar .export{background:#9b7435;border-color:#d6b36d}
 .report-tip{font-size:12px;color:#d7e0eb;text-align:center;margin:0 0 14px}
 @media print{body{padding:0;background:#071b30!important}.report-toolbar,.report-tip{display:none!important}}
@@ -1637,65 +1641,34 @@ th:nth-child(1){width:29%}th:nth-child(2){width:22%}th:nth-child(3){width:21%}th
 .footer{font-size:9px;color:#a9b9ca;border-top:1px solid #52677c;padding-top:10px;margin-top:20px}
 @media print{.report-section{break-inside:avoid}.header,.metric,.section-title,th,td{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
 </style></head><body>
-<nav class="report-toolbar" aria-label="Ações do relatório">
-  <button id="reportBackButton" type="button">← Voltar ao aplicativo</button>
-  <button class="export" id="reportPrintButton" type="button">Exportar PDF</button>
+<nav class="report-toolbar">
+<a href="#" id="reportBackButton">← Voltar ao aplicativo</a>
+<button class="export" id="reportPrintButton" type="button">Exportar PDF</button>
 </nav>
-<p class="report-tip">Para salvar no iPhone: toque em Exportar PDF; na tela de impressão, abra Compartilhar e escolha Salvar em Arquivos.</p>
+<p class="report-tip">Para salvar no iPhone: toque em Exportar PDF e use Compartilhar → Salvar em Arquivos.</p>
 <header class="header"><div class="brand">SS VARIEDADES</div><h1>Relatório de cobranças</h1><div class="meta">SS Cobranças · Vencimentos: ${period}<br>Gerado em ${generatedAt}</div></header>
 <div class="summary">
- <div class="metric"><span>Rebotes</span><b>${groups.rebote.length}</b></div>
- <div class="metric"><span>Recebidos</span><b>${groups.received.length}</b></div>
- <div class="metric"><span>Vencidos</span><b>${groups.overdue.length}</b></div>
- <div class="metric"><span>Em aberto</span><b>${groups.open.length}</b></div>
+<div class="metric"><span>Rebotes</span><b>${groups.rebote.length}</b></div>
+<div class="metric"><span>Recebidos</span><b>${groups.received.length}</b></div>
+<div class="metric"><span>Vencidos</span><b>${groups.overdue.length}</b></div>
+<div class="metric"><span>Em aberto</span><b>${groups.open.length}</b></div>
 </div>
 ${buildReportSection("Rebote",groups.rebote,"rebote")}
 ${buildReportSection("Recebido",groups.received,"received")}
 ${buildReportSection("Vencido",groups.overdue,"overdue")}
 ${buildReportSection("Em aberto",groups.open,"open")}
 <div class="footer">Documento gerado pelo SS Cobranças · Total de registros: ${total}</div>
-</body></html>`;
-  const parsedReport = new DOMParser().parseFromString(reportDocument, "text/html");
-  const reportStyle = parsedReport.querySelector("style")?.textContent || "";
-  const scopedStyle = reportStyle
-    .replace(/(^|})\s*body\s*\{/g, "$1 #ssNotesReportPrintView{")
-    .replace(/@media print\s*\{\s*body\s*\{/g, "@media print{#ssNotesReportPrintView{");
-  const reportView = document.createElement("div");
-  reportView.id = "ssNotesReportPrintView";
-  reportView.innerHTML = parsedReport.body.innerHTML;
-  const styleNode = document.createElement("style");
-  styleNode.id = "ssNotesReportPrintStyle";
-  styleNode.textContent = `
-    body.ss-report-print-mode > *:not(#ssNotesReportPrintView){display:none!important}
-    #ssNotesReportPrintView{position:fixed;inset:0;z-index:99999;overflow:auto;margin:0;padding:84px 14px 24px;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;color:#eaf1fa;background:#071b30;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-    ${scopedStyle}
-    @media print{
-      body.ss-report-print-mode > *:not(#ssNotesReportPrintView){display:none!important}
-      body.ss-report-print-mode{margin:0!important;padding:0!important}
-      #ssNotesReportPrintView{position:static;overflow:visible;padding:0!important;min-height:0}
-      #ssNotesReportPrintView .report-toolbar,#ssNotesReportPrintView .report-tip{display:none!important}
-    }
-  `;
-  document.getElementById("ssNotesReportPrintView")?.remove();
-  document.getElementById("ssNotesReportPrintStyle")?.remove();
-  document.body.append(styleNode, reportView);
-  document.body.classList.add("ss-report-print-mode");
-  reportView.querySelector("#reportBackButton")?.addEventListener("click", () => {
-    document.body.classList.remove("ss-report-print-mode");
-    reportView.remove();
-    styleNode.remove();
+</body></html>`);
+  printWindow.document.close();
+  printWindow.document.getElementById("reportBackButton")?.addEventListener("click", event => {
+    event.preventDefault();
+    printWindow.close();
   });
-  reportView.querySelector("#reportPrintButton")?.addEventListener("click", () => {
-    try {
-      window.focus();
-      window.print();
-    } catch (error) {
-      const tip = reportView.querySelector(".report-tip");
-      if (tip) tip.textContent = "Não foi possível abrir a impressão. Tente abrir o aplicativo no Safari e exportar novamente.";
-      console.error("Falha ao exportar relatório:", error);
-    }
+  printWindow.document.getElementById("reportPrintButton")?.addEventListener("click", () => {
+    printWindow.focus();
+    printWindow.print();
   });
-  msg("reportMessage", "Relatório pronto. Toque em Exportar PDF para abrir a impressão.");
+  msg("reportMessage", "Relatório pronto.");
 }
 
 $("exportNotesPdf")?.addEventListener("click", () => openPage("report"));
