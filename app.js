@@ -1583,25 +1583,37 @@ function buildReportSection(title, rows, tone) {
 function exportNotesReportPdf() {
   const items = reportRows();
   if (!items) return;
+
+  const filters = {
+    rebote: $("reportFilterRebote")?.checked !== false,
+    received: $("reportFilterReceived")?.checked !== false,
+    overdue: $("reportFilterOverdue")?.checked !== false,
+    open: $("reportFilterOpen")?.checked !== false
+  };
   const groups = {
     rebote: items.filter(item => classifyReportInstallment(item) === "rebote"),
     received: items.filter(item => classifyReportInstallment(item) === "received"),
     overdue: items.filter(item => classifyReportInstallment(item) === "overdue"),
     open: items.filter(item => classifyReportInstallment(item) === "open")
   };
-  const total = items.length;
-  if (!total) {
-    msg("reportMessage", "Nenhuma nota encontrada no período selecionado.");
+  Object.keys(groups).forEach(key => {
+    if (!filters[key]) groups[key] = [];
+  });
+  const visibleGroups = Object.entries(groups).filter(([, rows]) => rows.length > 0);
+  const totalCount = visibleGroups.reduce((sum, [, rows]) => sum + rows.length, 0);
+  if (!totalCount) {
+    msg("reportMessage", "Nenhuma nota encontrada nas categorias selecionadas e no período informado.");
     return;
   }
 
+  const sumAmount = rows => rows.reduce((sum, item) => sum + Number(item.amount || 0), 0);
+  const totalAmount = visibleGroups.reduce((sum, [, rows]) => sum + sumAmount(rows), 0);
   const generatedAt = new Date().toLocaleString("pt-BR");
   const period = [
     $("reportStartDate")?.value ? dateBR($("reportStartDate").value) : null,
     $("reportEndDate")?.value ? dateBR($("reportEndDate").value) : null
   ].filter(Boolean).join(" até ") || "Todas as datas";
 
-  // A janela é aberta diretamente no clique para evitar bloqueio de pop-up no iPhone.
   const pdfWindow = window.open("", "_blank");
   if (!pdfWindow) {
     msg("reportMessage", "O navegador bloqueou a abertura do PDF. Permita pop-ups para este site e tente novamente.");
@@ -1612,31 +1624,40 @@ function exportNotesReportPdf() {
   pdfWindow.document.write(`<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Relatório SS Cobranças</title>
+<title>Relatório de cobranças</title>
 <style>
-body{margin:0;background:#071b30;color:#fff;font-family:-apple-system,BlinkMacSystemFont,Arial,sans-serif;padding:24px}
-main{max-width:520px;margin:10vh auto;text-align:center;background:#102c49;border:1px solid #9b7435;border-radius:18px;padding:28px 20px}
-h2{margin-top:0}p{color:#d7e0eb;line-height:1.5}
-button{width:100%;min-height:48px;margin-top:12px;border:0;border-radius:12px;background:#9b7435;color:#fff;font-size:16px;font-weight:750}
+*{box-sizing:border-box}body{margin:0;background:#fff;color:#111;font-family:Arial,sans-serif;padding:24px}
+main{max-width:520px;margin:10vh auto;text-align:center;border:1px solid #bbb;padding:28px 20px}
+h2{margin:0 0 12px;font-size:21px}p{color:#444;line-height:1.5}
+a{display:flex;align-items:center;justify-content:center;min-height:48px;margin-top:18px;background:#111;color:#fff;text-decoration:none;font-weight:700}
+button{width:100%;min-height:48px;margin-top:12px;border:1px solid #111;background:#fff;color:#111;font-size:16px;font-weight:700}
 </style></head><body><main>
-<h2>SS Cobranças</h2>
-<p id="pdfStatus">Preparando seu relatório em PDF…</p>
-<button id="pdfRetry" type="button" hidden>Tentar gerar novamente</button>
+<h2>Gerando relatório</h2><p id="pdfStatus">Preparando o documento…</p>
+<button id="pdfRetry" type="button" hidden>Tentar novamente</button>
 </main>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"><\/script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.4/jspdf.plugin.autotable.min.js"><\/script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"><\\/script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.4/jspdf.plugin.autotable.min.js"><\\/script>
 </body></html>`);
   pdfWindow.document.close();
 
   const reportData = {
     generatedAt,
     period,
-    groups: {
-      rebote: groups.rebote.map(item => [item.customer?.name || "—", item.customer?.phone || "—", routeNameForCustomer(item.customer), dateBR(item.due_date)]),
-      received: groups.received.map(item => [item.customer?.name || "—", item.customer?.phone || "—", routeNameForCustomer(item.customer), dateBR(item.due_date)]),
-      overdue: groups.overdue.map(item => [item.customer?.name || "—", item.customer?.phone || "—", routeNameForCustomer(item.customer), dateBR(item.due_date)]),
-      open: groups.open.map(item => [item.customer?.name || "—", item.customer?.phone || "—", routeNameForCustomer(item.customer), dateBR(item.due_date)])
-    }
+    totalCount,
+    totalAmount,
+    groups: Object.fromEntries(Object.entries(groups).map(([key, rows]) => [
+      key,
+      rows.map(item => [
+        item.customer?.name || "—",
+        item.customer?.phone || "—",
+        routeNameForCustomer(item.customer),
+        dateBR(item.due_date)
+      ])
+    ])),
+    totals: Object.fromEntries(Object.entries(groups).map(([key, rows]) => [
+      key,
+      { count: rows.length, amount: sumAmount(rows) }
+    ]))
   };
 
   const generatePdf = () => {
@@ -1645,92 +1666,101 @@ button{width:100%;min-height:48px;margin-top:12px;border:0;border-radius:12px;ba
       if (!jsPDF) throw new Error("A biblioteca de PDF não carregou. Verifique sua conexão e tente novamente.");
       const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
       const pageWidth = doc.internal.pageSize.getWidth();
-      doc.setFillColor(7, 27, 48);
-      doc.rect(0, 0, pageWidth, 297, "F");
-      doc.setTextColor(229, 194, 124);
+      const pageHeight = doc.internal.pageSize.getHeight();
+      const margin = 14;
+      const usableWidth = pageWidth - margin * 2;
+
+      doc.setTextColor(15, 15, 15);
       doc.setFont("helvetica", "bold");
-      doc.setFontSize(10);
-      doc.text("SS VARIEDADES", 14, 18);
-      doc.setTextColor(255, 255, 255);
-      doc.setFontSize(20);
-      doc.text("Relatório de cobranças", 14, 29);
+      doc.setFontSize(17);
+      doc.text("RELATÓRIO DE COBRANÇAS", margin, 19);
       doc.setFont("helvetica", "normal");
       doc.setFontSize(9);
-      doc.setTextColor(210, 222, 235);
-      doc.text("Período: " + reportData.period, 14, 37);
-      doc.text("Gerado em: " + reportData.generatedAt, 14, 43);
+      doc.text("SS VARIEDADES", margin, 25);
+      doc.text("Período: " + reportData.period, margin, 32);
+      doc.text("Emitido em: " + reportData.generatedAt, pageWidth - margin, 32, { align: "right" });
+      doc.setDrawColor(40, 40, 40);
+      doc.setLineWidth(0.35);
+      doc.line(margin, 37, pageWidth - margin, 37);
+
+      doc.setFont("helvetica", "bold");
       doc.setFontSize(10);
-      doc.setTextColor(255, 255, 255);
-      doc.text("Rebotes: " + reportData.groups.rebote.length + "   Recebidos: " + reportData.groups.received.length + "   Vencidos: " + reportData.groups.overdue.length + "   Em aberto: " + reportData.groups.open.length, 14, 53);
+      doc.text("RESUMO GERAL", margin, 45);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(9);
+      doc.text("Quantidade de parcelas: " + reportData.totalCount, margin, 52);
+      doc.text("Valor total: " + brl(reportData.totalAmount), margin + 75, 52);
+      let summaryY = 60;
+      const labels = { rebote: "REBOTES", received: "RECEBIDOS", overdue: "VENCIDOS", open: "EM ABERTO" };
+      Object.entries(reportData.totals).forEach(([key, data]) => {
+        if (!data.count) return;
+        doc.text(labels[key] + ": " + data.count + " registro(s) — " + brl(data.amount), margin, summaryY);
+        summaryY += 5;
+      });
+      doc.line(margin, summaryY + 1, pageWidth - margin, summaryY + 1);
 
       const sections = [
-        ["REBOTES", reportData.groups.rebote, [190, 145, 75]],
-        ["RECEBIDOS", reportData.groups.received, [85, 160, 120]],
-        ["VENCIDOS", reportData.groups.overdue, [190, 90, 100]],
-        ["EM ABERTO", reportData.groups.open, [100, 145, 185]]
+        ["REBOTES", "rebote"],
+        ["RECEBIDOS", "received"],
+        ["VENCIDOS", "overdue"],
+        ["EM ABERTO", "open"]
       ];
-      let y = 62;
-      sections.forEach(([title, rows, tone]) => {
-        if (y > 250) { doc.addPage(); doc.setFillColor(7,27,48); doc.rect(0,0,pageWidth,297,"F"); y = 18; }
-        doc.setFillColor(...tone);
-        doc.roundedRect(14, y, pageWidth - 28, 8, 2, 2, "F");
-        doc.setTextColor(255,255,255);
-        doc.setFont("helvetica","bold");
+      let y = summaryY + 9;
+      sections.forEach(([title, key]) => {
+        const rows = reportData.groups[key];
+        if (!rows.length) return;
+        if (y > pageHeight - 35) { doc.addPage(); y = 18; }
+        doc.setTextColor(15, 15, 15);
+        doc.setFont("helvetica", "bold");
         doc.setFontSize(10);
-        doc.text(title + " (" + rows.length + ")", 17, y + 5.5);
-        y += 10;
+        doc.text(title + " (" + rows.length + ") — " + brl(reportData.totals[key].amount), margin, y);
+        y += 3;
         if (typeof doc.autoTable !== "function") throw new Error("O módulo de tabelas não carregou. Verifique sua conexão e tente novamente.");
         doc.autoTable({
           startY: y,
           head: [["Nome", "Telefone", "Rota", "Vencimento"]],
-          body: rows.length ? rows : [["Nenhum registro neste grupo.", "", "", ""]],
-          theme: "grid",
-          margin: { left: 14, right: 14 },
-          styles: { font: "helvetica", fontSize: 7.5, cellPadding: 2.2, textColor: [35,45,58], lineColor: [210,220,230] },
-          headStyles: { fillColor: [16,44,73], textColor: [240,205,139], fontStyle: "bold" },
-          alternateRowStyles: { fillColor: [239,243,247] },
-          columnStyles: { 0: { cellWidth: 48 }, 1: { cellWidth: 35 }, 2: { cellWidth: 42 }, 3: { cellWidth: "auto" } },
+          body: rows,
+          theme: "plain",
+          margin: { left: margin, right: margin },
+          styles: { font: "helvetica", fontSize: 8, cellPadding: 2.1, textColor: [20, 20, 20], lineColor: [170, 170, 170], lineWidth: 0.15 },
+          headStyles: { fillColor: [235, 235, 235], textColor: [15, 15, 15], fontStyle: "bold" },
+          alternateRowStyles: { fillColor: [248, 248, 248] },
+          columnStyles: { 0: { cellWidth: 55 }, 1: { cellWidth: 34 }, 2: { cellWidth: 42 }, 3: { cellWidth: "auto" } },
           didDrawPage: () => {
-            doc.setFontSize(8);
-            doc.setTextColor(170,185,202);
-            doc.text("SS Cobranças · " + reportData.generatedAt, 14, 289);
+            doc.setFont("helvetica", "normal");
+            doc.setFontSize(7);
+            doc.setTextColor(90, 90, 90);
+            doc.text("SS VARIEDADES · RELATÓRIO DE COBRANÇAS", margin, pageHeight - 8);
+            doc.text("Página " + doc.internal.getNumberOfPages(), pageWidth - margin, pageHeight - 8, { align: "right" });
           }
         });
         y = doc.lastAutoTable.finalY + 9;
       });
 
-      const blob = doc.output("blob");
-      const blobUrl = pdfWindow.URL.createObjectURL(blob);
-      pdfWindow.document.body.innerHTML = `<main style="max-width:520px;margin:10vh auto;text-align:center;background:#102c49;border:1px solid #9b7435;border-radius:18px;padding:28px 20px;color:#fff;font-family:Arial,sans-serif"><h2>PDF pronto</h2><p style="color:#d7e0eb;line-height:1.5">Toque no botão abaixo para abrir o documento. No visualizador do iPhone, use Compartilhar para salvar em Arquivos.</p><a id="openGeneratedPdf" href="${blobUrl}" style="display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:12px;background:#9b7435;color:#fff;text-decoration:none;font-weight:750">Abrir PDF</a></main>`;
+      const blobUrl = pdfWindow.URL.createObjectURL(doc.output("blob"));
+      pdfWindow.document.body.innerHTML = `<main><h2>Relatório pronto</h2><p>O PDF foi gerado. Toque abaixo para abrir e use Compartilhar no iPhone para salvar em Arquivos.</p><a id="openGeneratedPdf" href="${blobUrl}">ABRIR PDF</a></main>`;
       pdfWindow.document.getElementById("openGeneratedPdf").click();
-      msg("reportMessage", "PDF gerado. Use Compartilhar no visualizador para salvar em Arquivos.");
+      msg("reportMessage", "Relatório gerado.");
     } catch (error) {
       console.error("Falha ao gerar PDF:", error);
       const status = pdfWindow.document.getElementById("pdfStatus");
       if (status) status.textContent = error.message || "Não foi possível gerar o PDF.";
       const retry = pdfWindow.document.getElementById("pdfRetry");
-      if (retry) {
-        retry.hidden = false;
-        retry.onclick = generatePdf;
-      }
+      if (retry) { retry.hidden = false; retry.onclick = generatePdf; }
       msg("reportMessage", error.message || "Não foi possível gerar o PDF.");
     }
   };
 
   const waitForLibraries = () => {
-    if (pdfWindow.jspdf?.jsPDF) {
-      generatePdf();
-      return;
-    }
-    const status = pdfWindow.document.getElementById("pdfStatus");
-    if (status) status.textContent = "Carregando o gerador de PDF…";
+    if (pdfWindow.jspdf?.jsPDF) { generatePdf(); return; }
     let attempts = 0;
     const check = () => {
       attempts += 1;
       if (pdfWindow.jspdf?.jsPDF) generatePdf();
       else if (attempts < 40) pdfWindow.setTimeout(check, 250);
       else {
-        if (status) status.textContent = "Não foi possível carregar o gerador de PDF. Verifique a internet e toque em tentar novamente.";
+        const status = pdfWindow.document.getElementById("pdfStatus");
+        if (status) status.textContent = "Não foi possível carregar o gerador de PDF. Verifique a internet e tente novamente.";
         const retry = pdfWindow.document.getElementById("pdfRetry");
         if (retry) { retry.hidden = false; retry.onclick = waitForLibraries; }
       }
