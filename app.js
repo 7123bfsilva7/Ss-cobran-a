@@ -1114,62 +1114,37 @@ async function sendThermalReceiptToPractiPrint({
   const accessToken = sessionData?.session?.access_token;
   if (!accessToken) throw new Error("Sessão expirada. Entre novamente no aplicativo.");
 
-  // Chamada REST direta para capturar o corpo original da resposta do Storage.
-  const encodedPath = filePath.split("/").map(encodeURIComponent).join("/");
-  const uploadResponse = await fetch(
-    cfg.SUPABASE_URL + "/storage/v1/object/thermal-print-jobs/" + encodedPath,
-    {
-      method: "POST",
-      headers: {
-        "apikey": cfg.SUPABASE_ANON_KEY,
-        "Authorization": "Bearer " + accessToken,
-        "Content-Type": "image/png",
-        "x-upsert": "false"
-      },
-      body: blob
-    }
-  );
-  const uploadBody = await uploadResponse.text();
-  let uploaded;
-  if (!uploadResponse.ok) {
-    console.warn("Upload REST recusado; tentando pelo cliente oficial Supabase:", uploadResponse.status, uploadBody);
-    // Fallback pelo SDK oficial, que aplica os cabeçalhos e o protocolo esperados
-    // pela versão atual do serviço Storage.
-    const { data: sdkUpload, error: sdkError } = await db.storage
-      .from("thermal-print-jobs")
-      .upload(filePath, blob, {
-        contentType: "image/png",
-        cacheControl: "900",
-        upsert: false
-      });
-    if (sdkError) {
-      console.error("Falha REST e SDK no upload térmico:", {
-        restStatus: uploadResponse.status,
-        restBody: uploadBody,
-        sdkStatus: sdkError.status,
-        sdkStatusCode: sdkError.statusCode,
-        sdkMessage: sdkError.message,
-        filePath,
-        fileSize: blob.size,
-        contentType: blob.type
-      });
-      let detail = uploadBody;
-      try {
-        const parsed = JSON.parse(uploadBody);
-        detail = parsed.message || parsed.error || parsed.error_description || uploadBody;
-      } catch (_) {}
-      throw new Error(
-        "UPLOAD REST " + uploadResponse.status +
-        " / SDK " + (sdkError.statusCode || sdkError.status || "ERRO") +
-        " | " + (sdkError.message || detail || "Falha no Storage").slice(0, 260)
-      );
-    }
-    uploaded = sdkUpload;
-  } else {
-    try { uploaded = JSON.parse(uploadBody); }
-    catch (_) { throw new Error("Upload respondeu sem JSON válido: " + uploadBody.slice(0, 200)); }
-  }
+  // Upload exclusivamente pelo SDK oficial do Supabase.
+  const uploadFile = new File([blob], "recibo-termico.png", {
+    type: "image/png",
+    lastModified: Date.now()
+  });
+  const { data: uploaded, error: uploadError } = await db.storage
+    .from("thermal-print-jobs")
+    .upload(filePath, uploadFile, {
+      contentType: "image/png",
+      cacheControl: "900",
+      upsert: false
+    });
 
+  if (uploadError) {
+    console.error("Falha no upload térmico pelo SDK:", {
+      name: uploadError.name,
+      message: uploadError.message,
+      status: uploadError.status,
+      statusCode: uploadError.statusCode,
+      bucket: "thermal-print-jobs",
+      path: filePath,
+      fileSize: blob.size,
+      fileType: blob.type,
+      userId: currentUser.id
+    }, uploadError);
+    throw new Error(
+      "UPLOAD " + (uploadError.statusCode || uploadError.status || "ERRO") +
+      " | " + (uploadError.message || "O Storage recusou o arquivo.") +
+      " | " + Math.round(blob.size / 1024) + " KB"
+    );
+  }
 
   const { data, error: urlError } = await db.storage
     .from("thermal-print-jobs")
