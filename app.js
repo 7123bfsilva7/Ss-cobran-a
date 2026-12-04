@@ -856,60 +856,91 @@ a{display:flex;align-items:center;justify-content:center;min-height:48px;margin-
 function generateThermalReceipt(customerId) {
   const customer = records.find(item => item.id === customerId);
   if (!customer) return;
-
-  const installments = (customer.sales || []).flatMap(sale =>
-    (sale.installments || []).map(item => ({ ...item, sale }))
-  );
+  const installments = (customer.sales || []).flatMap(sale => (sale.installments || []).map(item => ({ ...item, sale })));
   if (!installments.length) {
     alert("Este cliente ainda não possui notas cadastradas para gerar o recibo.");
     return;
   }
-
   const total = installments.reduce((sum, item) => sum + Number(item.amount || 0), 0);
   const dueDates = installments.map(item => item.due_date).filter(Boolean).sort();
   const dueDate = dueDates[dueDates.length - 1];
   const cnpj = "46.983.352/0001-05";
   const creditor = "Bruno Henrique Alves da Silva Filho";
   const issued = today();
-  const safeName = String(customer.name || "cliente").toLowerCase()
-    .normalize("NFD").replace(/[\\u0300-\\u036f]/g, "")
-    .replace(/[^a-z0-9]+/g, "-");
-  const fileName = "recibo-58mm-" + safeName + ".pdf";
-
+  const signedAt = new Date();
+  const signatureDateTime = signedAt.toLocaleString("pt-BR");
+  const documentId = "SS-" + signedAt.getTime().toString(36).toUpperCase();
+  const safeName = String(customer.name || "cliente").toLowerCase().normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-");
+  const fileName = "recibo-assinado-58mm-" + safeName + ".pdf";
   const output = window.open("", "_blank");
   if (!output) {
     alert("O navegador bloqueou a abertura. Permita pop-ups para o SS Cobranças e tente novamente.");
     return;
   }
-
   output.document.open();
-  output.document.write(`<!doctype html><html lang="pt-BR"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Recibo térmico - ${esc(customer.name)}</title>
-<style>
-*{box-sizing:border-box}body{margin:0;padding:18px;background:#f2f2f2;color:#111;font-family:Arial,sans-serif}
-main{max-width:420px;margin:0 auto;background:#fff;padding:18px;border-radius:12px}
-h2{font-size:18px;margin:0 0 8px}p{font-size:14px;line-height:1.45}
-.actions{display:grid;gap:10px;margin-top:18px}
-button,a{display:block;border:0;border-radius:8px;padding:14px;text-align:center;font-size:15px;font-weight:700;text-decoration:none;background:#5423a8;color:#fff}
-small{color:#555;line-height:1.4}
-</style></head><body><main><h2>Recibo 58 mm preparado</h2>
-<p>O arquivo está formatado para papel térmico de 58 mm.</p>
-<div class="actions" id="actions"><p>Gerando PDF…</p></div>
-<small>Observação: o iPhone/Safari não envia dados Bluetooth diretamente para esta impressora. Use um aplicativo compatível com arquivos PDF ou impressão térmica para concluir a impressão.</small>
-</main>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"><\/script>
-</body></html>`);
+  output.document.write('<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Assinatura do compromisso</title><style>*{box-sizing:border-box}body{margin:0;padding:18px;background:#f2f2f2;color:#111;font-family:Arial,sans-serif}main{max-width:460px;margin:0 auto;background:#fff;padding:18px;border-radius:12px}h2{font-size:20px;margin:0 0 8px}p{font-size:14px;line-height:1.45}.summary{background:#f4f1fa;padding:12px;border-radius:9px;margin:14px 0}canvas{display:block;width:100%;height:180px;border:2px dashed #888;border-radius:8px;background:#fff;touch-action:none}label{display:flex;gap:9px;align-items:flex-start;font-size:13px;line-height:1.4;margin:14px 0}input{width:19px;height:19px;flex:0 0 auto}.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}button,a{display:block;border:0;border-radius:8px;padding:14px;text-align:center;font-size:14px;font-weight:700;text-decoration:none;background:#5423a8;color:#fff}button.secondary{background:#e8e8e8;color:#222}button:disabled{opacity:.45}small{color:#555;line-height:1.4}</style></head><body><main><h2>Assinatura do compromisso</h2><p>Peça ao cliente para conferir os dados e assinar no espaço abaixo, usando o dedo.</p><div class="summary"><strong>' + esc(customer.name || "Cliente") + '</strong><br>Valor total: <strong>' + brl(total) + '</strong><br>Vencimento final: <strong>' + dateBR(dueDate) + '</strong></div><canvas id="signature" aria-label="Campo para assinatura"></canvas><div class="actions"><button class="secondary" id="clearSignature" type="button">Limpar assinatura</button><button id="confirmSignature" type="button" disabled>Gerar recibo assinado</button></div><label><input id="consent" type="checkbox"><span>Declaro que conferi os dados acima, reconheço o compromisso financeiro descrito no documento e concordo em assiná-lo eletronicamente.</span></label><small>A assinatura será inserida como imagem no recibo, junto da data e hora. A assinatura desenhada não é, por si só, uma certificação digital nem garante automaticamente validade jurídica.</small><div id="status" role="status"></div></main><script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"><\/script></body></html>');
   output.document.close();
 
-  const generate = () => {
+  const canvas = output.document.getElementById("signature");
+  const ctx = canvas.getContext("2d");
+  const consent = output.document.getElementById("consent");
+  const confirmButton = output.document.getElementById("confirmSignature");
+  const status = output.document.getElementById("status");
+  let drawing = false;
+  let hasSignature = false;
+  const resizeCanvas = () => {
+    const rect = canvas.getBoundingClientRect();
+    const ratio = output.devicePixelRatio || 1;
+    canvas.width = Math.round(rect.width * ratio);
+    canvas.height = Math.round(rect.height * ratio);
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.lineWidth = 2.2;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = "#111";
+  };
+  resizeCanvas();
+  const point = event => {
+    const rect = canvas.getBoundingClientRect();
+    return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+  };
+  canvas.addEventListener("pointerdown", event => {
+    event.preventDefault();
+    drawing = true;
+    canvas.setPointerCapture?.(event.pointerId);
+    const p = point(event);
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+  });
+  canvas.addEventListener("pointermove", event => {
+    if (!drawing) return;
+    event.preventDefault();
+    const p = point(event);
+    ctx.lineTo(p.x, p.y);
+    ctx.stroke();
+    hasSignature = true;
+    confirmButton.disabled = !(hasSignature && consent.checked);
+  });
+  const stopDrawing = () => { drawing = false; };
+  canvas.addEventListener("pointerup", stopDrawing);
+  canvas.addEventListener("pointercancel", stopDrawing);
+  output.document.getElementById("clearSignature").addEventListener("click", () => {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    hasSignature = false;
+    confirmButton.disabled = true;
+  });
+  consent.addEventListener("change", () => {
+    confirmButton.disabled = !(hasSignature && consent.checked);
+  });
+
+  const generate = signatureData => {
     try {
       const jsPDF = output.jspdf?.jsPDF;
       if (!jsPDF) throw new Error("A biblioteca de PDF não carregou. Verifique sua conexão.");
-      const height = Math.max(190, 175 + installments.length * 8);
+      const height = Math.max(230, 215 + installments.length * 8);
       const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: [58, height] });
-      const x = 5;
-      const width = 48;
+      const x = 5, width = 48;
       let y = 8;
       const line = () => { doc.setLineWidth(0.25); doc.setDrawColor(0); doc.line(x, y, x + width, y); y += 4; };
       const center = (value, size = 8, bold = false) => {
@@ -926,7 +957,6 @@ small{color:#555;line-height:1.4}
         doc.text(lines, x, y);
         y += lines.length * 3.4 + 1.2;
       };
-
       center("SS VARIEDADES", 11, true);
       center("RECIBO DE COMPROMISSO", 8, true);
       center("DE PAGAMENTO", 8, true);
@@ -942,10 +972,7 @@ small{color:#555;line-height:1.4}
       line();
       center("PARCELAS", 8, true);
       installments.sort((a,b) => String(a.due_date).localeCompare(String(b.due_date)));
-      installments.forEach(item => {
-        left(String(item.installment_number || "—") + "/" + String(item.installment_count || "—") +
-          "  " + dateBR(item.due_date) + "  ", brl(item.amount));
-      });
+      installments.forEach(item => left(String(item.installment_number || "—") + "/" + String(item.installment_count || "—") + "  " + dateBR(item.due_date) + "  ", brl(item.amount)));
       line();
       left("CREDOR: ", creditor);
       left("CNPJ: ", cnpj);
@@ -956,57 +983,74 @@ small{color:#555;line-height:1.4}
       center("DECLARACAO DE COMPROMISSO", 7, true);
       doc.setFont("courier", "normal");
       doc.setFontSize(6.5);
-      const commitment = "Declaro que reconheco o valor acima como compromisso financeiro referente as compras e parcelas discriminadas neste documento, comprometendo-me a realizar o pagamento ate o vencimento indicado. Estou ciente de que este documento registra o compromisso assumido e nao representa comprovante de pagamento ou quitacao.";
+      const commitment = "Declaro que conferi os dados, reconheco o valor acima como compromisso financeiro referente as compras e parcelas discriminadas e me comprometo a realizar o pagamento ate os vencimentos indicados. A assinatura abaixo representa minha concordancia com este registro.";
       const commitmentLines = doc.splitTextToSize(commitment, width);
       doc.text(commitmentLines, x, y);
-      y += commitmentLines.length * 2.9 + 5;
-      center("ASSINATURA DO CLIENTE", 7, true);
-      y += 12;
+      y += commitmentLines.length * 2.9 + 4;
+      center("ASSINATURA ELETRONICA (IMAGEM)", 6.5, true);
+      doc.addImage(signatureData, "PNG", 8, y, 42, 14);
+      y += 17;
       doc.setLineWidth(0.2);
       doc.line(8, y, 50, y);
-      y += 5;
+      y += 4;
+      doc.setFont("courier", "normal");
+      doc.setFontSize(6);
+      doc.text("Assinado por: " + String(customer.name || "Cliente"), x, y); y += 3;
+      doc.text("Data/hora: " + signatureDateTime, x, y); y += 3;
+      doc.text("ID: " + documentId, x, y); y += 5;
       center("Documento particular de compromisso.", 6);
       center("Nao e cupom fiscal nem comprovante", 6);
       center("de pagamento realizado ou quitacao.", 6);
-
       const blob = doc.output("blob");
       const url = output.URL.createObjectURL(blob);
-      const actions = output.document.getElementById("actions");
-      actions.innerHTML = `
-        <a id="openReceipt" href="${url}" target="_blank">Abrir recibo PDF</a>
-        <button id="shareReceipt" type="button">Compartilhar PDF</button>
-      `;
-      output.document.getElementById("openReceipt").download = fileName;
-      output.document.getElementById("shareReceipt").addEventListener("click", async () => {
+      const actions = output.document.createElement("div");
+      actions.className = "actions";
+      const openLink = output.document.createElement("a");
+      openLink.href = url; openLink.target = "_blank"; openLink.download = fileName;
+      openLink.textContent = "Abrir recibo PDF";
+      const shareButton = output.document.createElement("button");
+      shareButton.type = "button"; shareButton.textContent = "Compartilhar PDF";
+      actions.append(openLink, shareButton);
+      output.document.querySelector("main").appendChild(actions);
+      shareButton.addEventListener("click", async () => {
         try {
           const file = new File([blob], fileName, { type: "application/pdf" });
-          if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) {
-            await navigator.share({ files: [file], title: "Recibo SS Variedades" });
-          } else {
-            output.location.href = url;
-          }
+          if (output.navigator.share && (!output.navigator.canShare || output.navigator.canShare({ files: [file] }))) {
+            await output.navigator.share({ files: [file], title: "Recibo SS Variedades" });
+          } else output.location.href = url;
         } catch (error) {
-          if (error.name !== "AbortError") alert("Não foi possível abrir o compartilhamento. Use Abrir recibo PDF.");
+          if (error.name !== "AbortError") status.textContent = "Não foi possível compartilhar. Use Abrir recibo PDF.";
         }
       });
+      status.textContent = "Recibo assinado gerado. Abra ou compartilhe o PDF para imprimir.";
+      canvas.style.display = "none";
+      output.document.getElementById("clearSignature").style.display = "none";
+      confirmButton.style.display = "none";
+      consent.parentElement.style.display = "none";
     } catch (error) {
       console.error("Erro ao gerar recibo térmico:", error);
-      output.document.getElementById("actions").textContent = "Não foi possível gerar o recibo: " + error.message;
+      status.textContent = "Não foi possível gerar o recibo: " + error.message;
     }
   };
 
-  const started = Date.now();
-  const wait = () => {
-    if (output.jspdf?.jsPDF) return generate();
-    if (Date.now() - started > 12000) {
-      output.document.getElementById("actions").textContent = "Falha ao carregar o gerador de PDF. Verifique a conexão.";
-      return;
-    }
-    output.setTimeout(wait, 200);
-  };
-  wait();
+  confirmButton.addEventListener("click", () => {
+    if (!hasSignature || !consent.checked) return;
+    confirmButton.disabled = true;
+    status.textContent = "Gerando recibo assinado…";
+    const signatureData = canvas.toDataURL("image/png");
+    const started = Date.now();
+    const wait = () => {
+      if (output.jspdf?.jsPDF) return generate(signatureData);
+      if (Date.now() - started > 12000) {
+        confirmButton.disabled = false;
+        status.textContent = "Falha ao carregar o gerador de PDF. Verifique a conexão.";
+        return;
+      }
+      output.setTimeout(wait, 200);
+    };
+    wait();
+  });
 }
-
 function showCustomerDetails(id) {
   const customer = records.find(item => item.id === id);
   if (!customer) return;
