@@ -1104,36 +1104,13 @@ async function sendThermalReceiptToPractiPrint({
   const blob = await new Promise((resolve, reject) =>
     canvas.toBlob(value => value ? resolve(value) : reject(new Error("Não foi possível preparar a imagem do cupom.")), "image/png")
   );
-  // Envia a imagem diretamente pelo compartilhamento nativo do iPhone.
-  // Não depende do Storage, de URL assinada ou de deep link não documentado.
-  const printFile = new File([blob], "SS-Cobrancas-recibo.png", {
+  // A imagem fica pronta antes do segundo toque do usuário.
+  // No Safari/iOS, navigator.share precisa ser chamado diretamente
+  // dentro de um gesto explícito, sem awaits anteriores.
+  return new File([blob], "SS-Cobrancas-recibo.png", {
     type: "image/png",
     lastModified: Date.now()
   });
-
-  if (!navigator.share) {
-    throw new Error("Este navegador não oferece compartilhamento de arquivos. Abra o SS Cobranças no Safari do iPhone.");
-  }
-  if (navigator.canShare && !navigator.canShare({ files: [printFile] })) {
-    throw new Error("O iPhone não permite compartilhar esta imagem neste navegador. Tente abrir o aplicativo pelo Safari.");
-  }
-
-  status.textContent = "Escolha o PractiPrint na lista de compartilhamento…";
-  try {
-    await navigator.share({
-      files: [printFile],
-      title: "Recibo SS Cobranças",
-      text: "Recibo térmico 58 mm — SS Variedades"
-    });
-    status.textContent = "Imagem enviada ao menu de compartilhamento. Selecione o PractiPrint para imprimir.";
-  } catch (shareError) {
-    if (shareError?.name === "AbortError") {
-      status.textContent = "Compartilhamento cancelado.";
-      return;
-    }
-    console.error("Falha ao compartilhar recibo térmico:", shareError);
-    throw new Error("Não foi possível abrir o compartilhamento do iPhone: " + (shareError.message || "erro desconhecido"));
-  }
 }
 
 function generateThermalReceipt(customerId) {
@@ -1301,13 +1278,45 @@ function generateThermalReceipt(customerId) {
       printButton.addEventListener("click", async () => {
         printButton.disabled = true;
         try {
-          await sendThermalReceiptToPractiPrint({
+          const printFile = await sendThermalReceiptToPractiPrint({
             customer, installments, total, dueDate, issued,
             signatureDateTime, documentId, signatureData, status
           });
+          const shareThermalButton = output.document.createElement("button");
+          shareThermalButton.type = "button";
+          shareThermalButton.textContent = "Toque aqui para enviar ao PractiPrint";
+          shareThermalButton.style.cssText = "display:block;width:100%;margin-top:12px;background:#5126a5;color:#fff;border:0;border-radius:12px;padding:18px;font-weight:700;font-size:17px;";
+          printButton.insertAdjacentElement("afterend", shareThermalButton);
+          status.textContent = "Imagem pronta. Toque no novo botão para abrir o compartilhamento do iPhone e escolha o PractiPrint.";
+          shareThermalButton.addEventListener("click", () => {
+            // Chamada síncrona no gesto direto do usuário: requisito do Safari.
+            if (!output.navigator.share) {
+              status.textContent = "Compartilhamento de arquivos não disponível neste navegador. Abra pelo Safari.";
+              return;
+            }
+            if (output.navigator.canShare && !output.navigator.canShare({ files: [printFile] })) {
+              status.textContent = "O iPhone não aceitou compartilhar a imagem. Tente abrir o app no Safari.";
+              return;
+            }
+            const sharePromise = output.navigator.share({
+              files: [printFile],
+              title: "Recibo SS Variedades",
+              text: "Recibo térmico 58 mm — SS Variedades"
+            });
+            sharePromise.then(() => {
+              status.textContent = "Compartilhamento concluído. Selecione PractiPrint e envie para a impressora.";
+            }).catch(error => {
+              if (error?.name !== "AbortError") {
+                console.error("Falha no compartilhamento térmico:", error);
+                status.textContent = "Falha ao abrir o compartilhamento: " + (error.message || "erro desconhecido");
+              }
+            });
+          });
+          printButton.disabled = false;
+          printButton.textContent = "Imagem preparada";
         } catch (error) {
-          console.error("Erro ao enviar para PractiPrint:", error);
-          status.textContent = "Falha na impressão: " + (error.message || "verifique a conexão e tente novamente.");
+          console.error("Erro ao preparar recibo térmico:", error);
+          status.textContent = "Falha na impressão: " + (error.message || "não foi possível preparar a imagem.");
           printButton.disabled = false;
         }
       });
