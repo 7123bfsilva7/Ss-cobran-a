@@ -1723,3 +1723,99 @@ body::after {
 .report-date-grid input { min-height:42px; }
 .report-help { margin:0; color:rgba(245,248,253,.70); font-size:11px; line-height:1.45; }
 @media(max-width:360px) { .notes-actions { grid-template-columns:1fr; } }
+
+
+/* EXPERIÊNCIA APP — toque, rolagem e transições */
+html, body {
+  overscroll-behavior-y: none;
+  -webkit-text-size-adjust: 100%;
+  touch-action: pan-y;
+}
+button, a, input, select, textarea, .calendar-day {
+  touch-action: manipulation;
+}
+body {
+  -webkit-user-select: none;
+  user-select: none;
+}
+input, textarea, select, [contenteditable="true"] {
+  -webkit-user-select: text;
+  user-select: text;
+}
+.app-page {
+  animation: pageIn .20s cubic-bezier(.2,.75,.25,1);
+}
+button, .panel, .summary-card, .calendar-day, .bottom-nav button {
+  transition: background-color .18s ease, border-color .18s ease,
+    box-shadow .2s ease, transform .18s ease, opacity .18s ease;
+}
+button:active, .calendar-day:active {
+  transform: scale(.975);
+}
+:focus-visible {
+  outline: 2px solid #ffd27b;
+  outline-offset: 3px;
+}
+
+/* Tela própria de filtros do PDF */
+.report-page { gap:20px; }
+.report-heading {
+  display:grid;
+  grid-template-columns:46px minmax(0,1fr) auto;
+  align-items:center;
+  gap:12px;
+}
+.report-heading h2 { margin:2px 0 4px; color:#fffaf0 !important; }
+.report-heading p { margin:0; color:#d6dfec; font-size:13px; }
+.report-back-btn {
+  width:44px; height:44px; display:grid; place-items:center;
+  border-radius:14px; border:1px solid rgba(255,218,157,.42);
+  background:rgba(9,34,57,.82); color:#ffe0a0;
+}
+.report-back-btn svg { width:23px; height:23px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
+.report-filter-card {
+  gap:13px;
+  padding:22px;
+  background:linear-gradient(145deg,rgba(9,35,59,.94),rgba(5,22,40,.96)) !important;
+  border:1px solid rgba(255,218,157,.55) !important;
+  box-shadow:0 18px 42px rgba(0,0,0,.30),inset 0 1px 0 rgba(255,255,255,.12);
+}
+.report-panel-title { margin-bottom:5px; }
+.report-panel-title h3 { color:#fffaf0; font-size:21px; }
+.report-filter-card label {
+  color:#f4d99e !important; font-size:13px; font-weight:750;
+  letter-spacing:.2px;
+}
+.report-filter-card input[type="date"] {
+  width:100%; min-height:52px; padding:0 13px;
+  border-radius:13px; color:#fff !important;
+  color-scheme:dark;
+  background:rgba(255,255,255,.10) !important;
+  border:1px solid rgba(255,225,177,.38) !important;
+  font-size:16px; font-weight:650;
+}
+.report-includes {
+  display:grid; grid-template-columns:1fr; gap:10px;
+  margin-top:8px; padding:15px;
+  border-radius:14px; background:rgba(255,255,255,.055);
+  border:1px solid rgba(255,255,255,.12);
+  color:#f3f5fa; font-size:14px;
+}
+.report-includes strong { color:#ffe0a0; margin-bottom:2px; }
+.report-includes div { display:flex; align-items:center; gap:9px; }
+.report-dot { width:9px; height:9px; border-radius:50%; display:inline-block; }
+.rebote-dot { background:#e7b65e; box-shadow:0 0 10px #e7b65e66; }
+.received-dot { background:#65d5a0; box-shadow:0 0 10px #65d5a066; }
+.overdue-dot { background:#ff858b; box-shadow:0 0 10px #ff858b66; }
+.report-help { color:#d5dfed !important; font-size:13px; line-height:1.55; }
+.report-generate-btn {
+  width:100%; display:flex; align-items:center; justify-content:center; gap:10px;
+  margin-top:5px; min-height:58px; font-weight:850; font-size:16px;
+}
+.report-generate-btn svg { width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
+#reportMessage { color:#ffe0a0; font-size:13px; }
+@media (max-width:380px) {
+  .report-filter-card { padding:17px; }
+  .report-heading { grid-template-columns:40px minmax(0,1fr) auto; gap:8px; }
+  .report-heading p { font-size:12px; }
+}
