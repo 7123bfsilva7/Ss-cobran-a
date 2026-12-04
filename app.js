@@ -727,7 +727,7 @@ function generateCustomerPromissoryNote(customerId) {
   // Abrir a assinatura dentro de um iframe modal mantém o fluxo na própria página.
   const promissoryFrame = document.createElement("iframe");
   promissoryFrame.title = "Assinatura da nota promissória";
-  promissoryFrame.setAttribute("allow", "clipboard-write");
+  promissoryFrame.setAttribute("allow", "clipboard-write; web-share");
   promissoryFrame.style.cssText = "position:fixed;inset:0;width:100%;height:100%;border:0;z-index:2147483000;background:#f2f2f2;";
   document.body.appendChild(promissoryFrame);
   const pdfWindow = promissoryFrame.contentWindow;
@@ -1175,7 +1175,7 @@ function generateThermalReceipt(customerId) {
   // Renderiza a assinatura em um iframe modal dentro do próprio SS Cobranças.
   const printFrame = document.createElement("iframe");
   printFrame.title = "Assinatura do compromisso";
-  printFrame.setAttribute("allow", "clipboard-write");
+  printFrame.setAttribute("allow", "clipboard-write; web-share");
   printFrame.style.cssText = "position:fixed;inset:0;width:100%;height:100%;border:0;z-index:2147483000;background:#f2f2f2;";
   document.body.appendChild(printFrame);
   const output = printFrame.contentWindow;
@@ -1322,26 +1322,27 @@ function generateThermalReceipt(customerId) {
       actions.append(openLink, shareButton, printButton);
       output.document.querySelector("main").appendChild(actions);
 
-      printButton.textContent = "Imprimir direto no PractiPrint";
+      printButton.textContent = "Enviar PDF para impressora térmica";
       printButton.addEventListener("click", async () => {
-        printButton.disabled = true;
-        status.textContent = "Preparando recibo para a impressora…";
+        const file = new File([blob], fileName, { type: "application/pdf", lastModified: Date.now() });
         try {
-          await sendThermalReceiptToPractiPrint({
-            customer,
-            installments,
-            total,
-            dueDate,
-            issued,
-            signatureDateTime,
-            documentId,
-            signatureData,
-            status
-          });
+          if (output.navigator.share &&
+              (!output.navigator.canShare || output.navigator.canShare({ files: [file] }))) {
+            await output.navigator.share({
+              files: [file],
+              title: "Recibo SS Variedades",
+              text: "Selecione BR RawPrinter ou outro aplicativo de impressão térmica."
+            });
+            status.textContent = "Recibo enviado ao menu de compartilhamento do iPhone.";
+          } else {
+            status.textContent = "Este navegador não libera o compartilhamento direto. Abra o PDF e use Compartilhar > BR RawPrinter.";
+            output.location.href = url;
+          }
         } catch (error) {
-          console.error("Erro ao enviar recibo ao PractiPrint:", error);
-          status.textContent = "Não foi possível iniciar a impressão: " + error.message;
-          printButton.disabled = false;
+          if (error.name !== "AbortError") {
+            console.error("Erro ao compartilhar recibo para impressão:", error);
+            status.textContent = "Não foi possível abrir o compartilhamento. Use Abrir recibo PDF e compartilhe pelo iPhone.";
+          }
         }
       });
       shareButton.addEventListener("click", async () => {
