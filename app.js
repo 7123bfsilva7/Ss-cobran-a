@@ -1113,8 +1113,22 @@ async function sendThermalReceiptToPractiPrint({
     .from("thermal-print-jobs")
     .upload(filePath, blob, { contentType: "image/png", upsert: false });
   if (uploadError) {
-    console.error("Falha no upload do cupom térmico:", uploadError);
-    throw new Error("Erro ao enviar imagem (" + (uploadError.statusCode || uploadError.status || "Storage") + "): " + (uploadError.message || "verifique o bucket e as permissões."));
+    const uploadDiagnostics = {
+      name: uploadError.name,
+      message: uploadError.message,
+      error: uploadError.error,
+      status: uploadError.status,
+      statusCode: uploadError.statusCode,
+      bucket: "thermal-print-jobs",
+      path: filePath,
+      blobType: blob.type,
+      blobSize: blob.size,
+      appUserId: currentUser.id
+    };
+    console.error("Diagnóstico completo do upload térmico:", uploadDiagnostics, uploadError);
+    throw new Error("UPLOAD " + (uploadError.statusCode || uploadError.status || "ERRO") +
+      " | " + (uploadError.error || uploadError.message || "Sem mensagem") +
+      " | Arquivo: " + Math.round(blob.size / 1024) + " KB");
   }
 
   const { data, error: urlError } = await db.storage
