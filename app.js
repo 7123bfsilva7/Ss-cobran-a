@@ -723,9 +723,17 @@ function generateCustomerPromissoryNote(customerId) {
     .replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-");
   const fileName = "promissoria-assinada-" + safeName + ".pdf";
 
-  const pdfWindow = window.open("", "_blank");
+  // Navegadores incorporados (incluindo o PractiPrint) bloqueiam window.open().
+  // Abrir a assinatura dentro de um iframe modal mantém o fluxo na própria página.
+  const promissoryFrame = document.createElement("iframe");
+  promissoryFrame.title = "Assinatura da nota promissória";
+  promissoryFrame.setAttribute("allow", "clipboard-write");
+  promissoryFrame.style.cssText = "position:fixed;inset:0;width:100%;height:100%;border:0;z-index:2147483000;background:#f2f2f2;";
+  document.body.appendChild(promissoryFrame);
+  const pdfWindow = promissoryFrame.contentWindow;
   if (!pdfWindow) {
-    alert("O navegador bloqueou a abertura. Permita pop-ups para o SS Cobranças e tente novamente.");
+    promissoryFrame.remove();
+    alert("Não foi possível abrir a tela de assinatura neste navegador.");
     return;
   }
   pdfWindow.document.open();
