@@ -898,7 +898,7 @@ small{color:#555;line-height:1.4}
 <div class="actions" id="actions"><p>Gerando PDF…</p></div>
 <small>Observação: o iPhone/Safari não envia dados Bluetooth diretamente para esta impressora. Use um aplicativo compatível com arquivos PDF ou impressão térmica para concluir a impressão.</small>
 </main>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"><\\/script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"><\/script>
 </body></html>`);
   output.document.close();
 
