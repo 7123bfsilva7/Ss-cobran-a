@@ -2182,3 +2182,32 @@ button:active, .calendar-day:active, .bottom-nav button:active {
   background:linear-gradient(110deg,#ffe39c,#d9a84f);
   box-shadow:0 5px 16px rgba(220,155,51,.20);
 }
+
+
+/* Desempenho em iPhone: evita blur em dezenas de cartões/campos.
+   Mantém o efeito de vidro apenas na navegação inferior. */
+@media (max-width: 600px) {
+  .panel,
+  .summary-card,
+  .client,
+  .preview-card,
+  .today-card,
+  .profile-floating,
+  .shortcut-grid button,
+  input,
+  select,
+  textarea {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+
+  .bottom-nav {
+    -webkit-backdrop-filter: blur(12px) !important;
+    backdrop-filter: blur(12px) !important;
+  }
+}
+
+/* Evita animação de entrada em segundo plano durante mudanças rápidas de tela. */
+.app-page.is-entering {
+  contain: layout paint;
+}
