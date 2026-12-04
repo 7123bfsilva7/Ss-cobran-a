@@ -1180,7 +1180,10 @@ async function loadNotificationPreferences() {
 }
 
 async function saveNotificationPreference(field) {
-  if (!db || !currentUser) return;
+  if (!db || !currentUser) {
+    msg("notificationmsg", "Entre novamente no aplicativo para alterar as notificações.");
+    return;
+  }
 
   const buttons = [
     "notificationsMasterToggle",
@@ -1192,40 +1195,41 @@ async function saveNotificationPreference(field) {
     if ($(id)) $(id).disabled = true;
   });
 
+  // Ao ativar um horário, habilita também o controle geral automaticamente.
+  // Isso evita que o botão das 07:00 fique bloqueado quando o geral estiver desligado.
   const next = {
     ...notificationPreferences,
     [field]: !notificationPreferences[field]
   };
 
-  const { error } = await db
-    .from("notification_preferences")
-    .upsert({
-      user_id: currentUser.id,
-      ...next,
-      updated_at: new Date().toISOString()
-    }, { onConflict: "user_id" });
-
-  if (error) {
-    msg("notificationmsg", "Erro ao salvar: " + error.message);
-  } else {
-    notificationPreferences = next;
-    msg("notificationmsg", "Preferências salvas.");
+  if (field !== "general_enabled" && next[field]) {
+    next.general_enabled = true;
   }
 
-  renderNotificationPreferences();
+  try {
+    const { error } = await db
+      .from("notification_preferences")
+      .upsert({
+        user_id: currentUser.id,
+        ...next,
+        updated_at: new Date().toISOString()
+      }, { onConflict: "user_id" });
+
+    if (error) {
+      console.error("Erro ao salvar preferências de notificação:", error);
+      msg("notificationmsg", "Não foi possível salvar: " + error.message);
+      return;
+    }
+
+    notificationPreferences = next;
+    msg("notificationmsg", "Preferências salvas.");
+  } catch (error) {
+    console.error("Falha inesperada ao salvar notificações:", error);
+    msg("notificationmsg", "Falha de conexão ao salvar. Tente novamente.");
+  } finally {
+    renderNotificationPreferences();
+  }
 }
-
-$("notificationsMasterToggle")?.addEventListener("click", () =>
-  saveNotificationPreference("general_enabled")
-);
-
-$("morningToggle")?.addEventListener("click", () =>
-  saveNotificationPreference("morning_enabled")
-);
-
-$("eveningToggle")?.addEventListener("click", () =>
-  saveNotificationPreference("evening_enabled")
-);
 
 /* =====================================================
    WEB PUSH — PRESERVADO
