@@ -1973,3 +1973,84 @@ button:active, .calendar-day:active {
   from { transform: translateY(4px); }
   to { transform: translateY(0); }
 }
+
+
+/* =========================================================
+   SS COBRANÇAS — POLIMENTO DE INTERAÇÃO E FLUIDEZ
+   Mantém a identidade azul-marinho/dourado e a arte de fundo.
+========================================================= */
+:root {
+  --motion-fast: 140ms;
+  --motion-normal: 210ms;
+  --motion-ease: cubic-bezier(.2,.75,.25,1);
+}
+
+/* Evita flashes de opacidade/desfoque ao trocar de página.
+   A entrada usa apenas deslocamento mínimo, sem alterar transparência. */
+.app-page {
+  animation: ssPolishedPageEnter 180ms var(--motion-ease) both !important;
+  opacity: 1 !important;
+  filter: none !important;
+  backface-visibility: hidden;
+}
+@keyframes ssPolishedPageEnter {
+  from { transform: translate3d(0,5px,0); }
+  to { transform: translate3d(0,0,0); }
+}
+
+/* Navegação sem rolagem animada concorrendo com a troca de tela. */
+html { scroll-behavior: auto !important; }
+.app-shell, #app { min-width: 0; }
+.app-page { min-width: 0; }
+
+/* Toques consistentes e curtos: sem saltos exagerados. */
+button, a, .calendar-day, .client, .panel, .summary-card {
+  transition:
+    transform var(--motion-fast) var(--motion-ease),
+    background-color var(--motion-normal) ease,
+    border-color var(--motion-normal) ease,
+    box-shadow var(--motion-normal) ease,
+    color var(--motion-normal) ease !important;
+}
+button:active, .calendar-day:active, .bottom-nav button:active {
+  transform: scale(.975);
+}
+.client:active, .panel:active, .summary-card:active {
+  transform: none;
+}
+
+/* Cartões com contorno mais limpo e leitura mais estável. */
+.panel, .today-card, .summary-card, .client, .preview-card {
+  border-color: rgba(255,220,160,.22);
+  box-shadow: 0 10px 28px rgba(0,0,0,.20), inset 0 1px 0 rgba(255,255,255,.055);
+}
+
+/* Campos com foco nítido e sem brilho excessivo. */
+input, select, textarea {
+  transition: border-color var(--motion-normal) ease, box-shadow var(--motion-normal) ease, background-color var(--motion-normal) ease !important;
+}
+input:focus, select:focus, textarea:focus {
+  border-color: rgba(255,211,128,.82) !important;
+  box-shadow: 0 0 0 3px rgba(244,189,72,.12) !important;
+}
+
+/* Navegação inferior: estado ativo claro, sem animação de entrada repetida. */
+.bottom-nav {
+  animation: none !important;
+  transform: translateX(-50%);
+}
+.bottom-nav button {
+  transition: background-color var(--motion-normal) ease, color var(--motion-normal) ease, transform var(--motion-fast) var(--motion-ease) !important;
+}
+.bottom-nav button.active {
+  box-shadow: inset 0 0 0 1px rgba(255,220,160,.22), 0 3px 12px rgba(0,0,0,.10) !important;
+}
+
+/* Evita animações e transições em excesso em aparelhos mais simples. */
+@media (prefers-reduced-motion: reduce) {
+  .app-page, .bottom-nav, *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
