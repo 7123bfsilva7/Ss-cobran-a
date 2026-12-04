@@ -200,8 +200,10 @@
             placeholder="(00) 00000-0000">
 
           <label for="clientCpf">CPF</label>
-          <input id="clientCpf" type="text"
-            placeholder="000.000.000-00">
+          <input id="clientCpf" type="text" inputmode="numeric"
+            autocomplete="off" maxlength="14"
+            placeholder="000.000.000-00" aria-describedby="clientCpfStatus">
+          <small id="clientCpfStatus" class="message" aria-live="polite">Informe o CPF para conferir os dígitos verificadores.</small>
 
           <label for="clientRoute">Rota</label>
           <select id="clientRoute" required>
