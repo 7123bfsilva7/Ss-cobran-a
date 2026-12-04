@@ -1609,3 +1609,86 @@ input::placeholder, textarea::placeholder { color:rgba(234,239,246,.52) !importa
 .auth-art { height:clamp(290px,48vh,460px) !important; border-color:rgba(255,220,154,.58) !important; background-image:linear-gradient(180deg,rgba(3,20,37,.03),rgba(3,20,37,.24)),var(--mary-bg) !important; background-size:cover !important; background-position:center 24% !important; box-shadow:0 0 48px rgba(255,191,86,.16),var(--glass-shadow) !important; }
 .auth-art img, .auth-art-caption { display:none !important; }
 @media (max-width:390px) { .topbar { margin-left:-13px; margin-right:-13px; } }
+
+
+/* === AJUSTE FINO: COMPOSIÇÃO MOBILE SS COBRANÇAS === */
+:root {
+  --glass-deep: rgba(5, 24, 43, .70);
+  --glass-edge: rgba(255, 215, 139, .48);
+  --gold-glow: rgba(255, 187, 67, .28);
+}
+html, body { min-height:100%; background:#03172b !important; }
+body { background:transparent !important; }
+body::before {
+  background-color:#03172b;
+  background-image:
+    linear-gradient(180deg,rgba(2,15,29,.18) 0%,rgba(2,18,34,.30) 35%,rgba(2,18,34,.58) 72%,#03172b 100%),
+    var(--mary-bg,linear-gradient(145deg,#0a2948,#06182b));
+  background-position:center top;
+  background-size:cover;
+  background-repeat:no-repeat;
+  filter:none;
+}
+body::after {
+  background:
+    radial-gradient(ellipse at 50% 13%,rgba(255,190,84,.18),transparent 36%),
+    linear-gradient(180deg,transparent 0%,rgba(1,14,27,.08) 50%,rgba(1,14,27,.42) 100%);
+}
+.topbar {
+  min-height:112px;
+  margin-top:0;
+  border-radius:0 0 27px 27px;
+  border:1px solid rgba(255,216,145,.38);
+  background:linear-gradient(100deg,rgba(4,24,44,.82),rgba(5,30,52,.63)) !important;
+  box-shadow:0 12px 32px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.16);
+}
+.topbar::before { content:none !important; }
+.topbar::after { border-color:rgba(255,215,139,.42) !important; }
+.app-page { background:transparent !important; }
+.section-heading { margin-top:28px; }
+.section-heading h2 { color:#fffaf2 !important; text-shadow:0 2px 14px rgba(0,0,0,.42); }
+.today-card {
+  background:linear-gradient(135deg,rgba(12,36,58,.70),rgba(5,24,43,.79)) !important;
+  border:1px solid rgba(255,221,166,.62) !important;
+  box-shadow:0 16px 36px rgba(0,0,0,.25),0 0 24px rgba(255,190,84,.10),inset 0 1px 0 rgba(255,255,255,.24) !important;
+}
+.today-card > strong { color:#ffd27b !important; font-size:clamp(36px,10vw,48px); }
+.today-card > span,.today-card > p { color:#f4f1eb !important; }
+.summary-card {
+  background:linear-gradient(145deg,rgba(12,39,64,.80),rgba(5,25,45,.82)) !important;
+  border:1px solid rgba(255,218,157,.52) !important;
+  box-shadow:0 9px 24px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.18) !important;
+}
+.summary-card span { color:#e8eaf0 !important; }
+.summary-card strong { color:#ffd27b !important; }
+.primary-btn {
+  min-height:58px;
+  border:1px solid rgba(255,239,196,.65) !important;
+  background:linear-gradient(105deg,#ffe39c 0%,#f6c45f 48%,#c98c31 100%) !important;
+  color:#10243a !important;
+  box-shadow:0 8px 24px rgba(220,155,51,.28),inset 0 1px 0 rgba(255,255,255,.70) !important;
+}
+.calendar-day {
+  background:linear-gradient(145deg,rgba(12,38,61,.82),rgba(5,24,43,.84)) !important;
+  border:1px solid rgba(255,218,157,.40) !important;
+}
+.calendar-day.selected {
+  background:linear-gradient(145deg,rgba(143,91,29,.86),rgba(65,43,20,.90)) !important;
+  border:1px solid #ffd27b !important;
+  box-shadow:0 0 0 1px rgba(255,216,139,.25),0 0 22px rgba(255,190,84,.38) !important;
+}
+.bottom-nav {
+  background:linear-gradient(120deg,rgba(6,29,51,.91),rgba(13,43,67,.82)) !important;
+  border:1px solid rgba(255,220,160,.58) !important;
+  box-shadow:0 12px 34px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.23) !important;
+}
+.bottom-nav button.active {
+  color:#ffdc91 !important;
+  background:linear-gradient(145deg,rgba(255,210,124,.26),rgba(186,123,37,.12)) !important;
+  box-shadow:0 0 22px rgba(255,190,84,.23),inset 0 0 0 1px rgba(255,220,160,.28) !important;
+}
+.bottom-nav svg { filter:drop-shadow(0 1px 4px rgba(0,0,0,.30)); }
+@media (max-width:430px) {
+  .app-shell { padding-bottom:calc(108px + env(safe-area-inset-bottom)); }
+  .topbar { padding-top:calc(22px + env(safe-area-inset-top)); }
+}
