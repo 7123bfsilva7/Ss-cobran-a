@@ -33,7 +33,7 @@ function jsonResponse(int $status, array $data): never {
   exit;
 }
 
-if ($path === '/health') {
+if ($path === '/' || $path === '/health') {
   header('Content-Type: application/json; charset=utf-8');
   echo json_encode(['ok' => true, 'service' => 'SS Cobranças Print Bridge']);
   exit;
