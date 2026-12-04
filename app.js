@@ -1851,8 +1851,45 @@ function renderNotificationPreferences() {
   });
 }
 
+function notificationCacheKey() {
+  return currentUser ? `ss-notification-preferences:${currentUser.id}` : null;
+}
+
+function readCachedNotificationPreferences() {
+  const key = notificationCacheKey();
+  if (!key) return null;
+  try {
+    const cached = JSON.parse(localStorage.getItem(key) || "null");
+    if (!cached || typeof cached !== "object") return null;
+    return {
+      general_enabled: cached.general_enabled !== false,
+      morning_enabled: cached.morning_enabled === true,
+      evening_enabled: cached.evening_enabled !== false
+    };
+  } catch {
+    return null;
+  }
+}
+
+function cacheNotificationPreferences(preferences) {
+  const key = notificationCacheKey();
+  if (!key) return;
+  try {
+    localStorage.setItem(key, JSON.stringify(preferences));
+  } catch (error) {
+    console.warn("Não foi possível guardar as preferências neste aparelho:", error);
+  }
+}
+
 async function loadNotificationPreferences() {
   if (!db || !currentUser) return;
+
+  // Mostra imediatamente a última configuração deste aparelho enquanto consulta o banco.
+  const cached = readCachedNotificationPreferences();
+  if (cached) {
+    notificationPreferences = cached;
+    renderNotificationPreferences();
+  }
 
   const { data, error } = await db
     .from("notification_preferences")
@@ -1862,7 +1899,8 @@ async function loadNotificationPreferences() {
 
   if (error) {
     console.error("Erro ao carregar preferências:", error);
-    msg("notificationmsg", `Não foi possível carregar as preferências (${error.code || "erro"}): ${error.message || "falha desconhecida"}`);
+    msg("notificationmsg", "Não foi possível confirmar as preferências no servidor. Mantive a última configuração salva neste aparelho.");
+    renderNotificationPreferences();
     return;
   }
 
@@ -1873,11 +1911,13 @@ async function loadNotificationPreferences() {
       evening_enabled: data.evening_enabled ?? true
     };
   } else {
+    // Se duas inicializações ocorrerem juntas, não sobrescreve uma linha existente.
+    const initialPreferences = cached || notificationPreferences;
     const { error: insertError } = await db
       .from("notification_preferences")
       .upsert({
         user_id: currentUser.id,
-        ...notificationPreferences
+        ...initialPreferences
       }, {
         onConflict: "user_id",
         ignoreDuplicates: true
@@ -1885,9 +1925,28 @@ async function loadNotificationPreferences() {
 
     if (insertError) {
       console.error("Erro ao inicializar preferências:", insertError);
+      msg("notificationmsg", "Não foi possível inicializar as preferências no servidor.");
+    }
+
+    // Lê novamente para obter inclusive uma linha criada por outra inicialização.
+    const { data: saved, error: reloadError } = await db
+      .from("notification_preferences")
+      .select("general_enabled,morning_enabled,evening_enabled")
+      .eq("user_id", currentUser.id)
+      .maybeSingle();
+
+    if (!reloadError && saved) {
+      notificationPreferences = {
+        general_enabled: saved.general_enabled ?? true,
+        morning_enabled: saved.morning_enabled ?? false,
+        evening_enabled: saved.evening_enabled ?? true
+      };
+    } else if (reloadError) {
+      console.error("Erro ao confirmar preferências:", reloadError);
     }
   }
 
+  cacheNotificationPreferences(notificationPreferences);
   renderNotificationPreferences();
 }
 
@@ -1934,7 +1993,8 @@ async function saveNotificationPreference(field) {
     }
 
     notificationPreferences = next;
-    msg("notificationmsg", "Preferências salvas.");
+    cacheNotificationPreferences(notificationPreferences);
+    msg("notificationmsg", "Preferências salvas no servidor e neste iPhone.");
   } catch (error) {
     console.error("Falha inesperada ao salvar notificações:", error);
     msg("notificationmsg", "Falha de conexão ao salvar. Tente novamente.");
