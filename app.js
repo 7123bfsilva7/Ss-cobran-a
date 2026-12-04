@@ -1,11 +1,15 @@
+
+/* =====================================================
+   SS COBRANÇAS — APLICAÇÃO PRINCIPAL
+===================================================== */
+
 const cfg = window.SS_CONFIG || {};
-const ready = Boolean(
-  cfg.SUPABASE_URL &&
-  cfg.SUPABASE_ANON_KEY &&
-  !cfg.SUPABASE_URL.includes("SEU-PROJETO")
-);
-const db = ready
-  ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY)
+
+const db = cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY
+  ? window.supabase.createClient(
+      cfg.SUPABASE_URL,
+      cfg.SUPABASE_ANON_KEY
+    )
   : null;
 
 const $ = id => document.getElementById(id);
@@ -13,14 +17,12 @@ const $ = id => document.getElementById(id);
 let currentUser = null;
 let records = [];
 let routes = [];
+
 let notificationPreferences = {
   general_enabled: true,
   morning_enabled: false,
   evening_enabled: true
 };
-
-let activePage = "home";
-let selectedCustomer = null;
 
 const brl = value =>
   Number(value || 0).toLocaleString("pt-BR", {
@@ -28,19 +30,20 @@ const brl = value =>
     currency: "BRL"
   });
 
-const today = () => {
-  const d = new Date();
-  return [
-    d.getFullYear(),
-    String(d.getMonth() + 1).padStart(2, "0"),
-    String(d.getDate()).padStart(2, "0")
-  ].join("-");
-};
+function localDate(date = new Date()) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
 
-const dateBR = value => {
+const today = () => localDate();
+
+function dateBR(value) {
   if (!value) return "—";
-  return new Date(value + "T12:00:00").toLocaleDateString("pt-BR");
-};
+  const [year, month, day] = value.split("-").map(Number);
+  return new Date(year, month - 1, day).toLocaleDateString("pt-BR");
+}
 
 function esc(value) {
   return String(value ?? "").replace(/[&<>"']/g, char => ({
@@ -52,27 +55,34 @@ function esc(value) {
   }[char]));
 }
 
+function msg(id, text) {
+  const element = $(id);
+  if (element) element.textContent = text;
+}
+
+function showElement(id, visible) {
+  $(id)?.classList.toggle("hidden", !visible);
+}
+
 function monthDate(start, offset) {
   const [year, month, day] = start.split("-").map(Number);
   const first = new Date(year, month - 1 + offset, 1);
-  const last = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+  const lastDay = new Date(
+    first.getFullYear(),
+    first.getMonth() + 1,
+    0
+  ).getDate();
 
   return [
     first.getFullYear(),
     String(first.getMonth() + 1).padStart(2, "0"),
-    String(Math.min(day, last)).padStart(2, "0")
+    String(Math.min(day, lastDay)).padStart(2, "0")
   ].join("-");
 }
 
 function showApp(on) {
-  $("auth")?.classList.toggle("hidden", on);
-  $("app")?.classList.toggle("hidden", !on);
-  $("logout")?.classList.toggle("hidden", !on);
-}
-
-function msg(id, text) {
-  const element = $(id);
-  if (element) element.textContent = text;
+  showElement("auth", !on);
+  showElement("app", on);
 }
 
 /* =====================================================
@@ -81,7 +91,7 @@ function msg(id, text) {
 
 async function auth(action) {
   if (!db) {
-    msg("authmsg", "Configure o arquivo config.js com os dados do Supabase.");
+    msg("authmsg", "Configuração do Supabase não encontrada.");
     return;
   }
 
@@ -89,9 +99,11 @@ async function auth(action) {
   const password = $("password")?.value;
 
   if (!email || !password) {
-    msg("authmsg", "Informe e-mail e senha.");
+    msg("authmsg", "Informe seu e-mail e sua senha.");
     return;
   }
+
+  msg("authmsg", "Aguarde...");
 
   const result = action === "signup"
     ? await db.auth.signUp({ email, password })
@@ -116,7 +128,14 @@ $("login")?.addEventListener("click", () => auth("login"));
 $("signup")?.addEventListener("click", () => auth("signup"));
 
 $("logout")?.addEventListener("click", async () => {
-  if (db) await db.auth.signOut();
+  if (!db) return;
+
+  const { error } = await db.auth.signOut();
+
+  if (error) {
+    alert("Não foi possível sair: " + error.message);
+    return;
+  }
 
   currentUser = null;
   records = [];
@@ -125,11 +144,72 @@ $("logout")?.addEventListener("click", async () => {
 });
 
 /* =====================================================
-   CARREGAMENTO DOS DADOS
+   PERFIL
+===================================================== */
+
+$("profileButton")?.addEventListener("click", () => {
+  const panel = $("profilePanel");
+  if (!panel) return;
+
+  panel.classList.toggle("hidden");
+
+  if (!panel.classList.contains("hidden")) {
+    if ($("profileEmail")) {
+      $("profileEmail").textContent = currentUser?.email || "";
+    }
+
+    if ($("profileName")) {
+      $("profileName").value =
+        currentUser?.user_metadata?.name || "";
+    }
+  }
+});
+
+$("saveProfile")?.addEventListener("click", async () => {
+  if (!currentUser) return;
+
+  const name = $("profileName")?.value.trim();
+
+  const { data, error } = await db.auth.updateUser({
+    data: { name }
+  });
+
+  if (error) {
+    alert("Erro ao atualizar perfil: " + error.message);
+    return;
+  }
+
+  currentUser = data.user;
+  alert("Perfil atualizado.");
+});
+
+$("changePassword")?.addEventListener("click", async () => {
+  const password = $("newPassword")?.value || "";
+
+  if (password.length < 6) {
+    alert("A nova senha precisa ter pelo menos 6 caracteres.");
+    return;
+  }
+
+  const { error } = await db.auth.updateUser({ password });
+
+  if (error) {
+    alert("Erro ao alterar senha: " + error.message);
+    return;
+  }
+
+  $("newPassword").value = "";
+  alert("Senha alterada com sucesso.");
+});
+
+/* =====================================================
+   DADOS E CARREGAMENTO
 ===================================================== */
 
 async function load() {
   if (!db || !currentUser) return;
+
+  msg("notificationmsg", "");
 
   const [customersResult, routesResult] = await Promise.all([
     db
@@ -144,13 +224,11 @@ async function load() {
   ]);
 
   if (customersResult.error) {
-    console.error(customersResult.error);
     alert("Erro ao carregar clientes: " + customersResult.error.message);
     return;
   }
 
   if (routesResult.error) {
-    console.error(routesResult.error);
     alert("Erro ao carregar rotas: " + routesResult.error.message);
     return;
   }
@@ -159,6 +237,7 @@ async function load() {
   routes = routesResult.data || [];
 
   render();
+  populateSelectors();
   await loadNotificationPreferences();
 }
 
@@ -174,70 +253,158 @@ function allInstallments() {
   );
 }
 
-function installmentSituation(installment) {
-  if (installment.status === "paid") return "Recebido";
-  if (installment.due_date < today()) return "Vencido";
-  return "Rebote";
+function getTotals(items) {
+  const totals = {
+    rebote: 0,
+    received: 0,
+    overdue: 0
+  };
+
+  items.forEach(item => {
+    const amount = Number(item.amount || 0);
+
+    if (item.status === "paid") {
+      totals.received += amount;
+    } else if (item.sale?.is_rebote) {
+      totals.rebote += amount;
+    } else if (item.due_date < today()) {
+      totals.overdue += amount;
+    }
+  });
+
+  return totals;
 }
 
-function getTotals(items) {
-  return {
-    rebote: items
-      .filter(item => item.status !== "paid" && item.due_date >= today())
-      .reduce((sum, item) => sum + Number(item.amount), 0),
+function installmentSituation(item) {
+  if (item.status === "paid") return "Recebido";
+  if (item.sale?.is_rebote) return "Rebote";
+  if (item.due_date < today()) return "Vencido";
+  return "Pendente";
+}
 
-    received: items
-      .filter(item => item.status === "paid")
-      .reduce((sum, item) => sum + Number(item.amount), 0),
+function render() {
+  renderSummary();
+  renderToday();
+  renderClients();
+  renderNotes();
+  renderRoutes();
+  renderCalendar();
+  renderCurrentDate();
+}
 
-    overdue: items
-      .filter(item => item.status !== "paid" && item.due_date < today())
-      .reduce((sum, item) => sum + Number(item.amount), 0)
-  };
+function renderCurrentDate() {
+  const element = $("currentDate");
+  if (element) {
+    element.textContent = new Date().toLocaleDateString("pt-BR", {
+      weekday: "short",
+      day: "2-digit",
+      month: "short"
+    });
+  }
 }
 
 /* =====================================================
-   RESUMO
+   RESUMO E INDICADORES
 ===================================================== */
 
-function render() {
-  const installments = allInstallments();
-  const totals = getTotals(installments);
+function renderSummary() {
+  const totals = getTotals(allInstallments());
 
-  if ($("clientCount")) $("clientCount").textContent = records.length;
-  if ($("paidTotal")) $("paidTotal").textContent = brl(totals.received);
-  if ($("openTotal")) {
-    $("openTotal").textContent = brl(totals.rebote + totals.overdue);
+  if ($("clientCount")) {
+    $("clientCount").textContent = records.length;
   }
 
-  renderToday();
-  renderClients();
-  renderRoutes();
-  renderCalendar();
+  if ($("reboteTotal")) {
+    $("reboteTotal").textContent = brl(totals.rebote);
+  }
+
+  if ($("receivedTotal")) {
+    $("receivedTotal").textContent = brl(totals.received);
+  }
+
+  if ($("overdueTotal")) {
+    $("overdueTotal").textContent = brl(totals.overdue);
+  }
+
+  // Compatibilidade com os indicadores da versão anterior.
+  if ($("paidTotal")) {
+    $("paidTotal").textContent = brl(totals.received);
+  }
+
+  if ($("openTotal")) {
+    $("openTotal").textContent = brl(
+      totals.rebote + totals.overdue
+    );
+  }
+
+  const dueToday = allInstallments().filter(item =>
+    item.status !== "paid" &&
+    item.due_date === today()
+  );
+
+  const totalToday = dueToday.reduce(
+    (sum, item) => sum + Number(item.amount),
+    0
+  );
+
+  if ($("todayTotal")) {
+    $("todayTotal").textContent = brl(totalToday);
+  }
+
+  if ($("todayCount")) {
+    $("todayCount").textContent = dueToday.length;
+  }
 }
+
+/* =====================================================
+   COBRANÇAS DE HOJE
+===================================================== */
 
 function renderToday() {
-  const dueToday = allInstallments().filter(item =>
-    item.status !== "paid" && item.due_date === today()
-  );
+  const container = $("todayList");
+  if (!container) return;
 
-  const total = dueToday.reduce(
-    (sum, item) => sum + Number(item.amount), 0
-  );
+  const items = allInstallments()
+    .filter(item =>
+      item.status !== "paid" &&
+      item.due_date === today()
+    )
+    .sort((a, b) =>
+      a.customer.name.localeCompare(b.customer.name)
+    );
 
-  if ($("todayTotal")) $("todayTotal").textContent = brl(total);
-  if ($("todayCount")) $("todayCount").textContent = dueToday.length;
-
-  const list = $("todayList");
-  if (list) {
-    list.innerHTML = dueToday.map(item => `
-      <article class="client">
-        <strong>${esc(item.customer.name)}</strong>
-        <span>${brl(item.amount)}</span>
-      </article>
-    `).join("") || "<p>Nenhuma cobrança para hoje.</p>";
-  }
+  container.innerHTML = items.map(item => `
+    <article class="client">
+      <strong>${esc(item.customer.name)}</strong>
+      <p>${brl(item.amount)}</p>
+      <small>${installmentSituation(item)}</small>
+      ${item.customer.phone ? `
+        <a target="_blank" rel="noopener"
+          href="https://wa.me/55${String(item.customer.phone).replace(/\D/g, "")}">
+          WhatsApp
+        </a>
+      ` : ""}
+    </article>
+  `).join("") || "<p>Nenhuma cobrança para hoje.</p>";
 }
+
+$("openToday")?.addEventListener("click", () => {
+  const items = allInstallments().filter(item =>
+    item.status !== "paid" &&
+    item.due_date === today()
+  );
+
+  const total = items.reduce(
+    (sum, item) => sum + Number(item.amount),
+    0
+  );
+
+  alert(
+    `Cobranças de hoje\n\n` +
+    `${items.length} notas\n` +
+    `Total: ${brl(total)}`
+  );
+});
 
 /* =====================================================
    CLIENTES
@@ -247,49 +414,61 @@ function renderClients() {
   const container = $("clients");
   if (!container) return;
 
-  const query = $("filter")?.value.toLowerCase() || "";
+  const query = $("filter")?.value.trim().toLowerCase() || "";
 
   const filtered = records.filter(customer =>
     String(customer.name || "").toLowerCase().includes(query)
   );
 
   container.innerHTML = filtered.map(customer => {
-    const customerInstallments = (customer.sales || []).flatMap(sale =>
+    const customerItems = (customer.sales || []).flatMap(sale =>
       (sale.installments || []).map(item => ({
         ...item,
         sale
       }))
     );
 
+    const route = routes.find(item =>
+      item.id === customer.route_id
+    );
+
     return `
       <article class="client">
-        <h3>${esc(customer.name)}</h3>
-        <p>${esc(customer.phone || "Telefone não informado")}</p>
-        <p>CPF: ${esc(customer.cpf || "Não informado")}</p>
-        <p>Rota: ${esc(routes.find(r => r.id === customer.route_id)?.name || "Sem rota")}</p>
+        <div class="client-heading">
+          <h3>${esc(customer.name)}</h3>
 
-        <button type="button" data-customer="${customer.id}">
-          Ver detalhes
+          ${customer.phone ? `
+            <a target="_blank" rel="noopener"
+              href="https://wa.me/55${String(customer.phone).replace(/\D/g, "")}">
+              WhatsApp
+            </a>
+          ` : ""}
+        </div>
+
+        <p>Telefone: ${esc(customer.phone || "Não informado")}</p>
+        <p>CPF: ${esc(customer.cpf || "Não informado")}</p>
+        <p>Rota: ${esc(route?.name || "Sem rota")}</p>
+
+        <button type="button"
+          class="secondary-btn"
+          data-customer-details="${customer.id}">
+          Ver notas e situação
         </button>
 
-        ${customer.phone ? `
-          <a target="_blank" rel="noopener"
-             href="https://wa.me/55${String(customer.phone).replace(/\D/g, "")}">
-            WhatsApp
-          </a>
-        ` : ""}
-
         <div class="customer-installments">
-          ${customerInstallments.map(item => `
+          ${customerItems.length ? customerItems.map(item => `
             <div class="row">
               <div>
                 <strong>${brl(item.amount)}</strong>
                 <small>${dateBR(item.due_date)}</small>
+                <small>${item.installment_number}/${item.installment_count}</small>
               </div>
+
               <div>
                 <span class="pill ${item.status === "paid" ? "paid" : "pending"}">
                   ${installmentSituation(item)}
                 </span>
+
                 <button type="button"
                   data-pay="${item.id}"
                   data-status="${item.status}">
@@ -297,23 +476,54 @@ function renderClients() {
                 </button>
               </div>
             </div>
-          `).join("")}
+          `).join("") : "<p>Este cliente ainda não possui notas.</p>"}
         </div>
       </article>
     `;
   }).join("") || "<p>Nenhum cliente encontrado.</p>";
 
   container.querySelectorAll("[data-pay]").forEach(button => {
-    button.onclick = () => togglePayment(button);
+    button.addEventListener("click", () => togglePayment(button));
   });
 
-  container.querySelectorAll("[data-customer]").forEach(button => {
-    button.onclick = () => showCustomerDetails(button.dataset.customer);
+  container.querySelectorAll("[data-customer-details]").forEach(button => {
+    button.addEventListener("click", () => {
+      showCustomerDetails(button.dataset.customerDetails);
+    });
   });
 }
 
+function showCustomerDetails(id) {
+  const customer = records.find(item => item.id === id);
+  if (!customer) return;
+
+  const items = (customer.sales || []).flatMap(sale =>
+    (sale.installments || []).map(item => ({
+      ...item,
+      sale
+    }))
+  );
+
+  const lines = items.map(item =>
+    `${item.installment_number}/${item.installment_count} — ` +
+    `${brl(item.amount)} — ${dateBR(item.due_date)} — ` +
+    `${installmentSituation(item)}`
+  );
+
+  alert(
+    `${customer.name}\n` +
+    `Telefone: ${customer.phone || "Não informado"}\n` +
+    `CPF: ${customer.cpf || "Não informado"}\n\n` +
+    (lines.join("\n") || "Nenhuma nota cadastrada.")
+  );
+}
+
 async function togglePayment(button) {
-  const nextStatus = button.dataset.status === "paid" ? "pending" : "paid";
+  const nextStatus = button.dataset.status === "paid"
+    ? "pending"
+    : "paid";
+
+  button.disabled = true;
 
   const { error } = await db
     .from("installments")
@@ -321,64 +531,265 @@ async function togglePayment(button) {
     .eq("id", button.dataset.pay)
     .eq("user_id", currentUser.id);
 
+  button.disabled = false;
+
   if (error) {
-    alert("Não foi possível atualizar: " + error.message);
+    alert("Erro ao atualizar parcela: " + error.message);
     return;
   }
 
   await load();
 }
 
-function showCustomerDetails(id) {
-  const customer = records.find(item => item.id === id);
-  if (!customer) return;
-
-  const installments = (customer.sales || []).flatMap(sale =>
-    (sale.installments || []).map(item => ({
-      ...item,
-      sale
-    }))
-  );
-
-  const details = installments.map(item => `
-    ${item.installment_number}/${item.installment_count}
-    — ${brl(item.amount)}
-    — ${dateBR(item.due_date)}
-    — ${installmentSituation(item)}
-  `).join("\n");
-
-  alert(
-    `${customer.name}\n` +
-    `Telefone: ${customer.phone || "Não informado"}\n` +
-    `CPF: ${customer.cpf || "Não informado"}\n\n` +
-    `${details || "Nenhuma nota cadastrada."}`
-  );
-}
-
 $("filter")?.addEventListener("input", renderClients);
 
 /* =====================================================
-   CADASTRO DE CLIENTES
+   FORMULÁRIO DE CLIENTES
 ===================================================== */
 
-async function createCustomer(data) {
-  if (!data.name || !data.route_id) {
-    throw new Error("Informe o nome e selecione uma rota.");
+$("showClientForm")?.addEventListener("click", () => {
+  showElement("clientForm", true);
+  populateSelectors();
+});
+
+$("cancelClientForm")?.addEventListener("click", () => {
+  $("clientForm")?.reset();
+  showElement("clientForm", false);
+  msg("clientFormMessage", "");
+});
+
+function populateSelectors() {
+  const routeSelect = $("clientRoute");
+  if (routeSelect) {
+    const selected = routeSelect.value;
+
+    routeSelect.innerHTML =
+      '<option value="">Selecione uma rota</option>' +
+      routes.map(route => `
+        <option value="${route.id}">${esc(route.name)}</option>
+      `).join("");
+
+    routeSelect.value = selected;
   }
+
+  const customerSelect = $("noteCustomer");
+  if (customerSelect) {
+    const selected = customerSelect.value;
+
+    customerSelect.innerHTML =
+      '<option value="">Selecione um cliente</option>' +
+      records.map(customer => `
+        <option value="${customer.id}">${esc(customer.name)}</option>
+      `).join("");
+
+    customerSelect.value = selected;
+  }
+}
+
+$("clientForm")?.addEventListener("submit", async event => {
+  event.preventDefault();
+
+  if (!currentUser) return;
+
+  const data = {
+    name: $("clientName")?.value.trim(),
+    phone: $("clientPhone")?.value.trim(),
+    cpf: $("clientCpf")?.value.trim(),
+    route_id: $("clientRoute")?.value,
+    notes: $("clientNotes")?.value.trim()
+  };
+
+  if (!data.name) {
+    msg("clientFormMessage", "Informe o nome do cliente.");
+    return;
+  }
+
+  if (!data.route_id) {
+    msg("clientFormMessage", "Selecione uma rota.");
+    return;
+  }
+
+  msg("clientFormMessage", "Salvando cliente...");
 
   const { error } = await db.from("customers").insert({
     user_id: currentUser.id,
-    name: data.name.trim(),
-    phone: data.phone?.trim() || null,
-    cpf: data.cpf?.trim() || null,
+    name: data.name,
+    phone: data.phone || null,
+    cpf: data.cpf || null,
     route_id: data.route_id,
-    notes: data.notes?.trim() || null
+    notes: data.notes || null
   });
 
-  if (error) throw error;
+  if (error) {
+    msg("clientFormMessage", "Erro: " + error.message);
+    return;
+  }
+
+  $("clientForm").reset();
+  showElement("clientForm", false);
+  msg("clientFormMessage", "");
+  await load();
+});
+
+/* =====================================================
+   NOTAS
+===================================================== */
+
+function renderNotes() {
+  const container = $("notesList");
+  if (!container) return;
+
+  const query = $("noteSearch")?.value.trim().toLowerCase() || "";
+
+  const items = allInstallments()
+    .filter(item =>
+      item.customer.name.toLowerCase().includes(query)
+    )
+    .sort((a, b) =>
+      a.due_date.localeCompare(b.due_date)
+    );
+
+  container.innerHTML = items.map(item => `
+    <article class="client">
+      <div class="client-heading">
+        <h3>${esc(item.customer.name)}</h3>
+        <strong>${brl(item.amount)}</strong>
+      </div>
+
+      <p>Vencimento: ${dateBR(item.due_date)}</p>
+      <p>Parcela ${item.installment_number} de ${item.installment_count}</p>
+
+      <span class="pill ${item.status === "paid" ? "paid" : "pending"}">
+        ${installmentSituation(item)}
+      </span>
+
+      <button type="button"
+        data-pay="${item.id}"
+        data-status="${item.status}">
+        ${item.status === "paid" ? "Desfazer recebimento" : "Marcar como recebida"}
+      </button>
+    </article>
+  `).join("") || "<p>Nenhuma nota encontrada.</p>";
+
+  container.querySelectorAll("[data-pay]").forEach(button => {
+    button.addEventListener("click", () => togglePayment(button));
+  });
+}
+
+$("noteSearch")?.addEventListener("input", renderNotes);
+
+$("showNoteForm")?.addEventListener("click", () => {
+  populateSelectors();
+  showElement("noteForm", true);
+});
+
+$("cancelNoteForm")?.addEventListener("click", () => {
+  $("noteForm")?.reset();
+  updateNotePreview();
+  showElement("noteForm", false);
+  msg("noteFormMessage", "");
+});
+
+function updateNotePreview() {
+  const amount = Number($("noteAmount")?.value || 0);
+  const count = Number($("noteCount")?.value || 1);
+
+  const value = count > 0 ? amount / count : 0;
+
+  if ($("noteInstallmentValue")) {
+    $("noteInstallmentValue").textContent = brl(value);
+  }
+}
+
+$("noteAmount")?.addEventListener("input", updateNotePreview);
+$("noteCount")?.addEventListener("change", updateNotePreview);
+
+$("noteForm")?.addEventListener("submit", async event => {
+  event.preventDefault();
+
+  if (!currentUser) return;
+
+  const customerId = $("noteCustomer")?.value;
+  const amount = Number($("noteAmount")?.value);
+  const count = Number($("noteCount")?.value || 1);
+  const firstDue = $("noteFirstDue")?.value;
+  const isRebote = Boolean($("noteRebote")?.checked);
+
+  if (!customerId) {
+    msg("noteFormMessage", "Selecione um cliente.");
+    return;
+  }
+
+  if (!Number.isFinite(amount) || amount <= 0) {
+    msg("noteFormMessage", "Informe um valor válido.");
+    return;
+  }
+
+  if (!Number.isInteger(count) || count < 1 || count > 60) {
+    msg("noteFormMessage", "Quantidade de parcelas inválida.");
+    return;
+  }
+
+  if (!firstDue) {
+    msg("noteFormMessage", "Informe o vencimento.");
+    return;
+  }
+
+  msg("noteFormMessage", "Salvando nota...");
+
+  const { data: sale, error: saleError } = await db
+    .from("sales")
+    .insert({
+      user_id: currentUser.id,
+      customer_id: customerId,
+      total_amount: amount,
+      installment_count: count,
+      is_rebote: isRebote
+    })
+    .select()
+    .single();
+
+  if (saleError) {
+    msg("noteFormMessage", "Erro ao criar nota: " + saleError.message);
+    return;
+  }
+
+  const totalCents = Math.round(amount * 100);
+  const baseCents = Math.floor(totalCents / count);
+  const remainder = totalCents - baseCents * count;
+
+  const rows = Array.from({ length: count }, (_, index) => ({
+    user_id: currentUser.id,
+    sale_id: sale.id,
+    installment_number: index + 1,
+    installment_count: count,
+    amount: (
+      baseCents + (index === count - 1 ? remainder : 0)
+    ) / 100,
+    due_date: monthDate(firstDue, index),
+    status: "pending"
+  }));
+
+  const { error: installmentError } = await db
+    .from("installments")
+    .insert(rows);
+
+  if (installmentError) {
+    msg(
+      "noteFormMessage",
+      "A nota foi criada, mas houve erro ao salvar as parcelas: " +
+      installmentError.message
+    );
+    return;
+  }
+
+  $("noteForm").reset();
+  updateNotePreview();
+  showElement("noteForm", false);
+  msg("noteFormMessage", "");
 
   await load();
-}
+});
 
 /* =====================================================
    ROTAS
@@ -389,11 +800,13 @@ function renderRoutes() {
   if (!container) return;
 
   container.innerHTML = routes.map(route => {
-    const customersInRoute = records.filter(
-      customer => customer.route_id === route.id
+    const customersInRoute = records.filter(customer =>
+      customer.route_id === route.id
     );
 
-    const customerIds = new Set(customersInRoute.map(c => c.id));
+    const customerIds = new Set(
+      customersInRoute.map(customer => customer.id)
+    );
 
     const items = allInstallments().filter(item =>
       customerIds.has(item.customer.id)
@@ -405,130 +818,64 @@ function renderRoutes() {
       <article class="client">
         <h3>${esc(route.name)}</h3>
         <p>${customersInRoute.length} clientes</p>
-        <p>Rebotes: ${brl(totals.rebote)}</p>
-        <p>Recebidos: ${brl(totals.received)}</p>
-        <p>Vencidos: ${brl(totals.overdue)}</p>
+
+        <div class="summary-grid">
+          <div class="summary-card">
+            <span>Rebotes</span>
+            <strong>${brl(totals.rebote)}</strong>
+          </div>
+
+          <div class="summary-card">
+            <span>Recebidos</span>
+            <strong>${brl(totals.received)}</strong>
+          </div>
+
+          <div class="summary-card">
+            <span>Vencidos</span>
+            <strong>${brl(totals.overdue)}</strong>
+          </div>
+        </div>
       </article>
     `;
   }).join("") || "<p>Nenhuma rota cadastrada.</p>";
 }
 
-async function createRoute(name) {
-  if (!name?.trim()) throw new Error("Informe o nome da rota.");
+$("showRouteForm")?.addEventListener("click", () => {
+  showElement("routeForm", true);
+});
+
+$("cancelRouteForm")?.addEventListener("click", () => {
+  $("routeForm")?.reset();
+  showElement("routeForm", false);
+  msg("routeFormMessage", "");
+});
+
+$("routeForm")?.addEventListener("submit", async event => {
+  event.preventDefault();
+
+  const name = $("routeName")?.value.trim();
+
+  if (!name) {
+    msg("routeFormMessage", "Informe o nome da rota.");
+    return;
+  }
+
+  msg("routeFormMessage", "Salvando rota...");
 
   const { error } = await db.from("routes").insert({
     user_id: currentUser.id,
-    name: name.trim()
+    name
   });
 
-  if (error) throw error;
+  if (error) {
+    msg("routeFormMessage", "Erro: " + error.message);
+    return;
+  }
 
+  $("routeForm").reset();
+  showElement("routeForm", false);
+  msg("routeFormMessage", "");
   await load();
-}
-
-/* =====================================================
-   NOTAS E VENDAS
-===================================================== */
-
-async function createSale(data) {
-  const amount = Number(data.amount);
-  const count = Number(data.count);
-  const firstDue = data.firstDue;
-
-  if (!data.customerId) throw new Error("Selecione um cliente.");
-  if (!Number.isFinite(amount) || amount <= 0) {
-    throw new Error("Informe um valor válido.");
-  }
-  if (!Number.isInteger(count) || count < 1 || count > 60) {
-    throw new Error("Quantidade de parcelas inválida.");
-  }
-  if (!firstDue) throw new Error("Informe o vencimento.");
-
-  const { data: sale, error: saleError } = await db
-    .from("sales")
-    .insert({
-      user_id: currentUser.id,
-      customer_id: data.customerId,
-      total_amount: amount,
-      installment_count: count,
-      is_rebote: Boolean(data.isRebote)
-    })
-    .select()
-    .single();
-
-  if (saleError) throw saleError;
-
-  const totalCents = Math.round(amount * 100);
-  const baseCents = Math.floor(totalCents / count);
-  const remainder = totalCents - baseCents * count;
-
-  const rows = Array.from({ length: count }, (_, index) => ({
-    user_id: currentUser.id,
-    sale_id: sale.id,
-    installment_number: index + 1,
-    installment_count: count,
-    amount: (baseCents + (index === count - 1 ? remainder : 0)) / 100,
-    due_date: monthDate(firstDue, index),
-    status: "pending"
-  }));
-
-  const { error: installmentsError } = await db
-    .from("installments")
-    .insert(rows);
-
-  if (installmentsError) {
-    throw new Error(
-      "A nota foi criada, mas houve erro ao cadastrar as parcelas: " +
-      installmentsError.message
-    );
-  }
-
-  await load();
-}
-
-/* Formulário antigo de venda, mantido para compatibilidade */
-$("saleForm")?.addEventListener("submit", async event => {
-  event.preventDefault();
-
-  const formMessage = $("formmsg");
-  if (formMessage) formMessage.textContent = "Salvando...";
-
-  try {
-    const name = $("customer")?.value.trim();
-    const phone = $("phone")?.value.trim();
-    const amount = Number($("amount")?.value);
-    const count = Number($("parts")?.value);
-    const firstDue = $("firstDue")?.value;
-    const notes = $("notes")?.value.trim();
-
-    if (!name) throw new Error("Informe o nome do cliente.");
-
-    const { data: customer, error } = await db
-      .from("customers")
-      .insert({
-        user_id: currentUser.id,
-        name,
-        phone,
-        notes
-      })
-      .select()
-      .single();
-
-    if (error) throw error;
-
-    await createSale({
-      customerId: customer.id,
-      amount,
-      count,
-      firstDue
-    });
-
-    $("saleForm").reset();
-    if ($("parts")) $("parts").value = 1;
-    if (formMessage) formMessage.textContent = "Venda cadastrada com sucesso!";
-  } catch (error) {
-    if (formMessage) formMessage.textContent = error.message;
-  }
 });
 
 /* =====================================================
@@ -539,36 +886,34 @@ function renderCalendar() {
   const container = $("calendar");
   if (!container) return;
 
-  const base = new Date();
-  const weekday = base.getDay();
-  const sunday = new Date(base);
-  sunday.setDate(base.getDate() - weekday);
+  const current = new Date();
+  const sunday = new Date(current);
+  sunday.setDate(current.getDate() - current.getDay());
 
   const names = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
   container.innerHTML = names.map((name, index) => {
-    const day = new Date(sunday);
-    day.setDate(sunday.getDate() + index);
+    const date = new Date(sunday);
+    date.setDate(sunday.getDate() + index);
 
-    const date = [
-      day.getFullYear(),
-      String(day.getMonth() + 1).padStart(2, "0"),
-      String(day.getDate()).padStart(2, "0")
-    ].join("-");
+    const dateKey = localDate(date);
 
     const items = allInstallments().filter(item =>
-      item.status !== "paid" && item.due_date === date
+      item.status !== "paid" &&
+      item.due_date === dateKey
     );
 
     const total = items.reduce(
-      (sum, item) => sum + Number(item.amount), 0
+      (sum, item) => sum + Number(item.amount),
+      0
     );
 
     return `
-      <button type="button" class="calendar-day"
-        data-calendar-date="${date}">
+      <button type="button"
+        class="calendar-day"
+        data-calendar-date="${dateKey}">
         <small>${name}</small>
-        <strong>${day.getDate()}</strong>
+        <strong>${date.getDate()}</strong>
         ${items.length ? '<span class="calendar-dot"></span>' : ""}
         <small>${brl(total)}</small>
       </button>
@@ -576,26 +921,31 @@ function renderCalendar() {
   }).join("");
 
   container.querySelectorAll("[data-calendar-date]").forEach(button => {
-    button.onclick = () => showDay(button.dataset.calendarDate);
+    button.addEventListener("click", () => {
+      showCalendarDay(button.dataset.calendarDate);
+    });
   });
 }
 
-function showDay(date) {
+function showCalendarDay(date) {
   const items = allInstallments().filter(item =>
-    item.status !== "paid" && item.due_date === date
+    item.status !== "paid" &&
+    item.due_date === date
   );
 
   const total = items.reduce(
-    (sum, item) => sum + Number(item.amount), 0
+    (sum, item) => sum + Number(item.amount),
+    0
   );
 
-  const description = items.map(item =>
+  const detail = items.map(item =>
     `${item.customer.name} — ${brl(item.amount)}`
   ).join("\n");
 
   alert(
-    `${dateBR(date)}\nTotal: ${brl(total)}\n\n` +
-    (description || "Nenhuma cobrança neste dia.")
+    `${dateBR(date)}\n` +
+    `Total a cobrar: ${brl(total)}\n\n` +
+    (detail || "Nenhuma cobrança neste dia.")
   );
 }
 
@@ -604,41 +954,50 @@ function showDay(date) {
 ===================================================== */
 
 function openPage(page) {
-  activePage = page;
-
-  document.querySelectorAll("[data-page]").forEach(element => {
-    element.classList.toggle("active", element.dataset.page === page);
+  document.querySelectorAll(".app-page").forEach(section => {
+    section.classList.toggle(
+      "hidden",
+      section.id !== `page-${page}`
+    );
   });
 
-  document.querySelectorAll(".app-page").forEach(element => {
-    element.classList.toggle("hidden", element.id !== `page-${page}`);
+  document.querySelectorAll("[data-page]").forEach(button => {
+    button.classList.toggle(
+      "active",
+      button.dataset.page === page
+    );
   });
+
+  showElement("profilePanel", false);
 }
 
 document.querySelectorAll("[data-page]").forEach(button => {
-  button.addEventListener("click", () => openPage(button.dataset.page));
+  button.addEventListener("click", () => {
+    openPage(button.dataset.page);
+  });
 });
 
 /* =====================================================
-   PREFERÊNCIAS DE NOTIFICAÇÃO
+   NOTIFICAÇÕES — PREFERÊNCIAS EXISTENTES
 ===================================================== */
 
 function renderNotificationPreferences() {
   const settings = [
-    ["notificationsMasterToggle", "general_enabled", "Notificações gerais"],
-    ["morningToggle", "morning_enabled", "Bom dia — 07:00"],
-    ["eveningToggle", "evening_enabled", "Boa noite — 18:00"]
+    ["notificationsMasterToggle", "general_enabled"],
+    ["morningToggle", "morning_enabled"],
+    ["eveningToggle", "evening_enabled"]
   ];
 
-  settings.forEach(([id, field, label]) => {
+  settings.forEach(([id, field]) => {
     const button = $(id);
     if (!button) return;
 
     const enabled = Boolean(notificationPreferences[field]);
 
-    button.textContent = `${label}: ${enabled ? "ativadas" : "desativadas"}`;
     button.classList.toggle("active", enabled);
     button.setAttribute("aria-pressed", String(enabled));
+
+    button.textContent = enabled ? "Ligado" : "Desligado";
 
     if (field !== "general_enabled") {
       button.disabled = !notificationPreferences.general_enabled;
@@ -673,9 +1032,14 @@ async function loadNotificationPreferences() {
       .upsert({
         user_id: currentUser.id,
         ...notificationPreferences
-      }, { onConflict: "user_id", ignoreDuplicates: true });
+      }, {
+        onConflict: "user_id",
+        ignoreDuplicates: true
+      });
 
-    if (insertError) console.error(insertError);
+    if (insertError) {
+      console.error("Erro ao inicializar preferências:", insertError);
+    }
   }
 
   renderNotificationPreferences();
@@ -683,6 +1047,16 @@ async function loadNotificationPreferences() {
 
 async function saveNotificationPreference(field) {
   if (!db || !currentUser) return;
+
+  const buttons = [
+    "notificationsMasterToggle",
+    "morningToggle",
+    "eveningToggle"
+  ];
+
+  buttons.forEach(id => {
+    if ($(id)) $(id).disabled = true;
+  });
 
   const next = {
     ...notificationPreferences,
@@ -699,12 +1073,12 @@ async function saveNotificationPreference(field) {
 
   if (error) {
     msg("notificationmsg", "Erro ao salvar: " + error.message);
-    return;
+  } else {
+    notificationPreferences = next;
+    msg("notificationmsg", "Preferências salvas.");
   }
 
-  notificationPreferences = next;
   renderNotificationPreferences();
-  msg("notificationmsg", "Preferências salvas.");
 }
 
 $("notificationsMasterToggle")?.addEventListener("click", () =>
@@ -720,11 +1094,12 @@ $("eveningToggle")?.addEventListener("click", () =>
 );
 
 /* =====================================================
-   WEB PUSH — MANTIDO
+   WEB PUSH — PRESERVADO
 ===================================================== */
 
 function urlBase64ToUint8Array(base64String) {
   const padding = "=".repeat((4 - base64String.length % 4) % 4);
+
   const base64 = (base64String + padding)
     .replace(/-/g, "+")
     .replace(/_/g, "/");
@@ -739,15 +1114,20 @@ function urlBase64ToUint8Array(base64String) {
 async function enablePush() {
   const button = $("enablePush");
 
-  if (!("serviceWorker" in navigator) ||
-      !("PushManager" in window) ||
-      !("Notification" in window)) {
-    msg("pushmsg", "Este navegador não oferece suporte a notificações push.");
+  if (
+    !("serviceWorker" in navigator) ||
+    !("PushManager" in window) ||
+    !("Notification" in window)
+  ) {
+    msg(
+      "pushmsg",
+      "Este navegador não oferece suporte a notificações push."
+    );
     return;
   }
 
   if (!cfg.VAPID_PUBLIC_KEY) {
-    msg("pushmsg", "A chave pública de notificações não está configurada.");
+    msg("pushmsg", "A chave pública VAPID não está configurada.");
     return;
   }
 
@@ -757,23 +1137,31 @@ async function enablePush() {
   }
 
   if (button) button.disabled = true;
+
   msg("pushmsg", "Solicitando permissão...");
 
   try {
     const permission = await Notification.requestPermission();
 
     if (permission !== "granted") {
-      msg("pushmsg", "Permissão não concedida. Confira os Ajustes do iPhone.");
+      msg(
+        "pushmsg",
+        "Permissão não concedida. Confira os Ajustes do iPhone."
+      );
       return;
     }
 
     const registration = await navigator.serviceWorker.ready;
-    let subscription = await registration.pushManager.getSubscription();
+
+    let subscription =
+      await registration.pushManager.getSubscription();
 
     if (!subscription) {
       subscription = await registration.pushManager.subscribe({
         userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(cfg.VAPID_PUBLIC_KEY)
+        applicationServerKey: urlBase64ToUint8Array(
+          cfg.VAPID_PUBLIC_KEY
+        )
       });
     }
 
@@ -807,7 +1195,10 @@ $("enablePush")?.addEventListener("click", enablePush);
 async function init() {
   if (!db) {
     showApp(false);
-    msg("authmsg", "Configure o arquivo config.js com os dados do Supabase.");
+    msg(
+      "authmsg",
+      "Configuração do Supabase não encontrada. Confira o config.js."
+    );
     return;
   }
 
@@ -831,7 +1222,9 @@ async function init() {
     if (session) {
       currentUser = session.user;
       showApp(true);
-      load();
+
+      // Evita aguardar consultas dentro do callback de autenticação.
+      setTimeout(() => load(), 0);
     } else {
       currentUser = null;
       records = [];
