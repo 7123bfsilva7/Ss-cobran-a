@@ -3,8 +3,27 @@ declare(strict_types=1);
 header('X-Content-Type-Options: nosniff');
 header('Cache-Control: no-store');
 
+$origin = $_SERVER['HTTP_ORIGIN'] ?? '';
+$allowedOrigins = ['https://ss-cobranca.vercel.app'];
+if (in_array($origin, $allowedOrigins, true)) {
+  header('Access-Control-Allow-Origin: ' . $origin);
+  header('Vary: Origin');
+  header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
+  header('Access-Control-Allow-Headers: Authorization, Content-Type');
+  header('Access-Control-Max-Age: 600');
+}
+
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+
+if ($method === 'OPTIONS') {
+  if (!in_array($origin, $allowedOrigins, true)) {
+    http_response_code(403);
+    exit;
+  }
+  http_response_code(204);
+  exit;
+}
 $jobsDir = rtrim((string)(getenv('PRINT_JOBS_DIR') ?: '/var/lib/ss-cobrancas-print/jobs'), '/');
 
 function jsonResponse(int $status, array $data): never {
