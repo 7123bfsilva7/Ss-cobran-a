@@ -631,11 +631,18 @@ function renderClients() {
         <p>CPF: ${esc(customer.cpf || "Não informado")}</p>
         <p>Rota: ${esc(route?.name || "Sem rota")}</p>
 
+        <div class="customer-actions">
         <button type="button"
           class="secondary-btn"
           data-customer-details="${customer.id}">
           Ver notas e situação
         </button>
+        <button type="button"
+          class="secondary-btn"
+          data-promissory="${customer.id}">
+          Gerar nota promissória
+        </button>
+      </div>
 
         <div class="customer-installments">
           ${customerItems.length ? customerItems.map(item => `
@@ -673,6 +680,165 @@ function renderClients() {
       showCustomerDetails(button.dataset.customerDetails);
     });
   });
+
+  container.querySelectorAll("[data-promissory]").forEach(button => {
+    button.addEventListener("click", () => {
+      generateCustomerPromissoryNote(button.dataset.promissory);
+    });
+  });
+}
+
+function generateCustomerPromissoryNote(customerId) {
+  const customer = records.find(item => item.id === customerId);
+  if (!customer) return;
+
+  const installments = (customer.sales || []).flatMap(sale =>
+    (sale.installments || []).map(item => ({ ...item, sale }))
+  );
+  if (!installments.length) {
+    alert("Este cliente ainda não possui notas cadastradas para gerar o documento.");
+    return;
+  }
+
+  const total = installments.reduce((sum, item) => sum + Number(item.amount || 0), 0);
+  const dueDates = installments.map(item => item.due_date).filter(Boolean).sort();
+  const dueDate = dueDates[dueDates.length - 1];
+  const issued = today();
+  const amountText = brl(total);
+  const cnpj = "46.983.352/0001-05";
+  const creditor = "Bruno Henrique Alves da Silva Filho";
+  const paymentPlace = "Santo Antônio do Monte - MG";
+
+  const pdfWindow = window.open("", "_blank");
+  if (!pdfWindow) {
+    alert("O navegador bloqueou a abertura do documento. Permita pop-ups para este site e tente novamente.");
+    return;
+  }
+
+  pdfWindow.document.open();
+  pdfWindow.document.write(`<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nota promissória - ${esc(customer.name)}</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#fff;color:#111;font-family:Arial,sans-serif;padding:22px}
+main{max-width:520px;margin:8vh auto;text-align:center;border:1px solid #bbb;padding:28px 20px}
+h2{font-size:20px;margin:0 0 10px}p{color:#444;line-height:1.5}
+a{display:flex;align-items:center;justify-content:center;min-height:48px;margin-top:18px;background:#111;color:#fff;text-decoration:none;font-weight:700}
+</style></head><body><main><h2>Preparando nota promissória</h2><p>Gerando o documento em PDF…</p></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"><\/script>
+</body></html>`);
+  pdfWindow.document.close();
+
+  const generate = () => {
+    try {
+      const jsPDF = pdfWindow.jspdf?.jsPDF;
+      if (!jsPDF) throw new Error("A biblioteca de PDF não carregou. Verifique sua conexão e tente novamente.");
+      const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+      const pageWidth = doc.internal.pageSize.getWidth();
+      const margin = 20;
+      const width = pageWidth - margin * 2;
+      let y = 24;
+
+      doc.setDrawColor(35, 35, 35);
+      doc.setLineWidth(0.5);
+      doc.rect(margin, 15, width, 255);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(17);
+      doc.text("NOTA PROMISSÓRIA", pageWidth / 2, y, { align: "center" });
+      y += 11;
+      doc.setFontSize(10);
+      doc.setFont("helvetica", "normal");
+      doc.text("Documento particular de compromisso de pagamento", pageWidth / 2, y, { align: "center" });
+      y += 16;
+
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(12);
+      doc.text("Valor: " + amountText, margin + 7, y);
+      y += 13;
+
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(10.5);
+      const paragraph = "No vencimento abaixo indicado, pagarei por este documento a " + creditor +
+        ", inscrito(a) no CNPJ sob nº " + cnpj + ", ou à sua ordem, a quantia de " + amountText +
+        ", referente ao compromisso financeiro assumido junto ao credor.";
+      const wrapped = doc.splitTextToSize(paragraph, width - 14);
+      doc.text(wrapped, margin + 7, y);
+      y += wrapped.length * 5.5 + 12;
+
+      doc.setFont("helvetica", "bold");
+      doc.text("DADOS DO EMITENTE (CLIENTE)", margin + 7, y);
+      y += 8;
+      doc.setFont("helvetica", "normal");
+      doc.text("Nome: " + String(customer.name || "—"), margin + 7, y);
+      y += 7;
+      doc.text("CPF: " + String(customer.cpf || "Não informado"), margin + 7, y);
+      y += 7;
+      doc.text("Telefone: " + String(customer.phone || "Não informado"), margin + 7, y);
+      y += 14;
+
+      doc.setFont("helvetica", "bold");
+      doc.text("VENCIMENTO E PAGAMENTO", margin + 7, y);
+      y += 8;
+      doc.setFont("helvetica", "normal");
+      doc.text("Data de vencimento: " + dateBR(dueDate), margin + 7, y);
+      y += 7;
+      doc.text("Local de pagamento: " + paymentPlace, margin + 7, y);
+      y += 7;
+      doc.text("Data de emissão: " + dateBR(issued), margin + 7, y);
+      y += 17;
+
+      doc.text("Emitente: " + String(customer.name || "—"), margin + 7, y);
+      y += 24;
+      doc.setDrawColor(70, 70, 70);
+      doc.line(margin + 28, y, pageWidth - margin - 28, y);
+      y += 6;
+      doc.setFontSize(9);
+      doc.text("Assinatura do emitente", pageWidth / 2, y, { align: "center" });
+      y += 13;
+
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(8);
+      doc.text("CREDOR", margin + 7, y);
+      y += 5;
+      doc.setFont("helvetica", "normal");
+      doc.text(creditor, margin + 7, y);
+      y += 5;
+      doc.text("CNPJ: " + cnpj, margin + 7, y);
+
+      doc.setFontSize(7.5);
+      doc.setTextColor(90, 90, 90);
+      const disclaimer = "Modelo informativo de compromisso de pagamento, gerado pelo SS Cobranças. Não possui assinatura eletrônica ou validação por terceiro. A validade jurídica depende do preenchimento correto, da assinatura e dos requisitos legais aplicáveis.";
+      const note = doc.splitTextToSize(disclaimer, width - 14);
+      doc.text(note, margin + 7, 254);
+
+      const fileName = "nota-promissoria-" + String(customer.name || "cliente").toLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").replace(/[^a-z0-9]+/g, "-") + ".pdf";
+      const blob = doc.output("blob");
+      const url = pdfWindow.URL.createObjectURL(blob);
+      pdfWindow.document.body.innerHTML = `<main style="max-width:520px;margin:8vh auto;text-align:center;font-family:Arial;padding:24px">
+<h2>Nota promissória pronta</h2><p>Confira o documento e use o botão abaixo para abrir ou compartilhar o PDF.</p>
+<a id="openPdf" href="${url}" target="_blank" style="display:block;padding:16px;background:#111;color:#fff;text-decoration:none;font-weight:bold">Abrir PDF</a>
+<p style="font-size:12px;color:#666">${esc(fileName)}</p></main>`;
+      pdfWindow.document.title = fileName;
+      const link = pdfWindow.document.getElementById("openPdf");
+      link.download = fileName;
+      link.click();
+    } catch (error) {
+      console.error("Erro ao gerar nota promissória:", error);
+      pdfWindow.document.body.innerHTML = "<main style='font-family:Arial;padding:24px'><h2>Não foi possível gerar o PDF</h2><p>" + esc(error.message) + "</p></main>";
+    }
+  };
+
+  const started = Date.now();
+  const wait = () => {
+    if (pdfWindow.jspdf?.jsPDF) return generate();
+    if (Date.now() - started > 12000) {
+      pdfWindow.document.body.innerHTML = "<main style='font-family:Arial;padding:24px'><h2>Falha ao carregar o PDF</h2><p>Verifique a conexão e tente novamente.</p></main>";
+      return;
+    }
+    pdfWindow.setTimeout(wait, 200);
+  };
+  wait();
 }
 
 function showCustomerDetails(id) {
