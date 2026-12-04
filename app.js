@@ -828,7 +828,25 @@ function generateCustomerPromissoryNote(customerId) {
       doc.setFont("helvetica", "normal");
       doc.text("Data de vencimento final: " + dateBR(dueDate), margin + 7, y); y += 7;
       doc.text("Local de pagamento: " + paymentPlace, margin + 7, y); y += 7;
-      doc.text("Data de emissão: " + dateBR(issued), margin + 7, y); y += 11;
+      doc.text("Data de emissão: " + dateBR(issued), margin + 7, y); y += 8;
+
+      // Quadro destacado com as instruções de pagamento
+      const paymentBoxHeight = 31;
+      doc.setFillColor(242, 237, 250);
+      doc.setDrawColor(105, 65, 155);
+      doc.setLineWidth(0.7);
+      doc.roundedRect(margin + 5, y - 2, width - 10, paymentBoxHeight, 2, 2, "FD");
+      doc.setTextColor(65, 30, 115);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(10);
+      doc.text("INFORMACOES PARA PAGAMENTO", margin + 10, y + 5);
+      doc.setTextColor(20, 20, 20);
+      doc.setFontSize(9.5);
+      doc.text("PIX - chave telefone: 37 99870-9378", margin + 10, y + 13);
+      doc.text("Pagamento na Caixa ou casa loterica", margin + 10, y + 20);
+      doc.text("Agencia: 2743   |   Conta corrente: 575314813-8", margin + 10, y + 27);
+      y += paymentBoxHeight + 5;
+
       doc.setFont("helvetica", "bold");
       doc.text("PARCELAS", margin + 7, y); y += 7;
       installments.sort((a,b) => String(a.due_date).localeCompare(String(b.due_date)));
@@ -867,7 +885,6 @@ function generateCustomerPromissoryNote(customerId) {
       doc.setFont("helvetica", "normal");
       doc.text(creditor, margin + 7, y); y += 6;
       doc.text("CNPJ: " + cnpj, margin + 7, y); y += 6;
-      doc.text("Chave PIX (telefone): 37 99870-9378", margin + 7, y); y += 6;
       doc.setFontSize(7.5);
       doc.setTextColor(90, 90, 90);
       const disclaimer = "Modelo particular de compromisso de pagamento. A assinatura desenhada é inserida como imagem e não corresponde, por si só, a certificado digital ou garantia automática de validade jurídica. Este documento não é cupom fiscal nem comprovante de quitação.";
