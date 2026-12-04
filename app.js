@@ -8,7 +8,8 @@ const cfg = window.SS_CONFIG || {};
 const db = cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY
   ? window.supabase.createClient(
       cfg.SUPABASE_URL,
-      cfg.SUPABASE_ANON_KEY
+      cfg.SUPABASE_ANON_KEY,
+      { auth: { experimental: { passkey: true } } }
     )
   : null;
 
@@ -128,6 +129,62 @@ async function auth(action) {
 
 $("login")?.addEventListener("click", () => auth("login"));
 $("signup")?.addEventListener("click", () => auth("signup"));
+
+function supportsPasskeys() {
+  return window.isSecureContext && !!window.PublicKeyCredential &&
+    !!navigator.credentials?.create && !!navigator.credentials?.get;
+}
+
+$("passkeyLogin")?.addEventListener("click", async () => {
+  if (!db) return msg("authmsg", "Configuração do Supabase não encontrada.");
+  if (!supportsPasskeys()) {
+    return msg("authmsg", "Este navegador não oferece suporte a Passkeys. Entre com e-mail e senha.");
+  }
+
+  const button = $("passkeyLogin");
+  button.disabled = true;
+  msg("authmsg", "Aguardando confirmação do Face ID...");
+
+  try {
+    const { data, error } = await db.auth.signInWithPasskey();
+    if (error) throw error;
+    currentUser = data.user;
+    showApp(true);
+    await load();
+  } catch (error) {
+    console.error("Erro ao entrar com Passkey:", error);
+    msg("authmsg", error.name === "NotAllowedError"
+      ? "Autenticação cancelada ou não concluída. Você pode entrar com e-mail e senha."
+      : `Não foi possível entrar com Face ID: ${error.message || "tente novamente"}`);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+$("registerPasskey")?.addEventListener("click", async () => {
+  if (!db || !currentUser) return;
+  if (!supportsPasskeys()) {
+    return msg("passkeyProfileMsg", "Este navegador não oferece suporte a Passkeys. Abra o app pelo Safari no iPhone.");
+  }
+
+  const button = $("registerPasskey");
+  button.disabled = true;
+  msg("passkeyProfileMsg", "Preparando cadastro da chave de acesso...");
+
+  try {
+    const { data, error } = await db.auth.registerPasskey();
+    if (error) throw error;
+    msg("passkeyProfileMsg", "Face ID cadastrado com sucesso neste iPhone. Na próxima vez que precisar entrar, use Entrar com Face ID.");
+    button.textContent = "Face ID ativado";
+  } catch (error) {
+    console.error("Erro ao cadastrar Passkey:", error);
+    msg("passkeyProfileMsg", error.name === "NotAllowedError"
+      ? "Cadastro cancelado. Tente novamente."
+      : `Não foi possível cadastrar: ${error.message || "tente novamente"}`);
+  } finally {
+    button.disabled = false;
+  }
+});
 
 $("logout")?.addEventListener("click", async () => {
   if (!db) return;
