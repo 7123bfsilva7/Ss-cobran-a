@@ -859,6 +859,20 @@ function generateCustomerPromissoryNote(customerId) {
         y += lines.length * 5 + 1;
       });
       y += 5;
+
+      // Mantém declaração, assinatura e identificação juntas; se necessário, continua em nova página.
+      if (y > 175) {
+        doc.addPage();
+        y = 24;
+        doc.setDrawColor(35, 35, 35);
+        doc.setLineWidth(0.5);
+        doc.rect(margin, 15, width, 267);
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(12);
+        doc.text("NOTA PROMISSORIA - CONTINUACAO", pageWidth / 2, y, { align: "center" });
+        y += 14;
+      }
+
       doc.setFont("helvetica", "bold");
       doc.text("DECLARAÇÃO DE COMPROMISSO E CONCORDÂNCIA", margin + 7, y); y += 7;
       doc.setFont("helvetica", "normal");
@@ -884,12 +898,29 @@ function generateCustomerPromissoryNote(customerId) {
       doc.text("CREDOR", margin + 7, y); y += 6;
       doc.setFont("helvetica", "normal");
       doc.text(creditor, margin + 7, y); y += 6;
-      doc.text("CNPJ: " + cnpj, margin + 7, y); y += 6;
+      doc.text("CNPJ: " + cnpj, margin + 7, y); y += 9;
+      // O aviso jurídico acompanha o conteúdo e nunca usa coordenada fixa sobre a assinatura.
       doc.setFontSize(7.5);
       doc.setTextColor(90, 90, 90);
       const disclaimer = "Modelo particular de compromisso de pagamento. A assinatura desenhada é inserida como imagem e não corresponde, por si só, a certificado digital ou garantia automática de validade jurídica. Este documento não é cupom fiscal nem comprovante de quitação.";
       const note = doc.splitTextToSize(disclaimer, width - 14);
-      doc.text(note, margin + 7, 270);
+      const noteHeight = note.length * 3.5;
+      if (y + noteHeight > 276) {
+        doc.addPage();
+        y = 24;
+        doc.setDrawColor(35, 35, 35);
+        doc.setLineWidth(0.5);
+        doc.rect(margin, 15, width, 267);
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(12);
+        doc.setTextColor(20, 20, 20);
+        doc.text("INFORMAÇÕES COMPLEMENTARES", pageWidth / 2, y, { align: "center" });
+        y += 14;
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(7.5);
+        doc.setTextColor(90, 90, 90);
+      }
+      doc.text(note, margin + 7, y);
 
       const blob = doc.output("blob");
       const url = pdfWindow.URL.createObjectURL(blob);
