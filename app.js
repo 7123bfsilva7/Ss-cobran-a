@@ -1507,7 +1507,9 @@ ${buildReportSection("Vencido",groups.overdue,"overdue")}
   msg("reportMessage", "Relatório aberto. No iPhone, toque em Compartilhar e depois em Salvar em Arquivos para guardar como PDF.");
 }
 
-$("exportNotesPdf")?.addEventListener("click", exportNotesReportPdf);
+$("exportNotesPdf")?.addEventListener("click", () => openPage("report"));
+$("backFromReport")?.addEventListener("click", () => openPage("notes"));
+$("generateReportPdf")?.addEventListener("click", exportNotesReportPdf);
 $("reportStartDate")?.addEventListener("change", () => msg("reportMessage",""));
 $("reportEndDate")?.addEventListener("change", () => msg("reportMessage",""));
 
