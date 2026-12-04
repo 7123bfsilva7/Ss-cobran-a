@@ -1116,28 +1116,20 @@ async function sendThermalReceiptToPractiPrint({
   const bucket = db.storage.from("thermal-print-jobs");
   const objectPath = currentUser.id + "/recibo-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8) + ".png";
 
-  // Upload REST direto para capturar a mensagem completa do Storage quando houver erro.
+  // Usa o cliente oficial do Supabase para enviar o PNG como Blob.
   const { data: sessionData, error: sessionError } = await db.auth.getSession();
   if (sessionError || !sessionData?.session?.access_token) {
     throw new Error("Sessão expirada. Entre novamente no aplicativo.");
   }
-  const uploadUrl = cfg.SUPABASE_URL.replace(/\/$/, "") +
-    "/storage/v1/object/thermal-print-jobs/" +
-    objectPath.split("/").map(encodeURIComponent).join("/");
-  const uploadResponse = await fetch(uploadUrl, {
-    method: "POST",
-    headers: {
-      "apikey": cfg.SUPABASE_ANON_KEY,
-      "Authorization": "Bearer " + sessionData.session.access_token,
-      "Content-Type": "image/png",
-      "x-upsert": "true",
-      "cache-control": "max-age=900"
-    },
-    body: blob
+
+  const { error: uploadError } = await bucket.upload(objectPath, blob, {
+    contentType: "image/png",
+    cacheControl: "900",
+    upsert: true
   });
-  if (!uploadResponse.ok) {
-    const errorBody = await uploadResponse.text();
-    throw new Error("Storage HTTP " + uploadResponse.status + ": " + errorBody.slice(0, 500));
+  if (uploadError) {
+    throw new Error("Supabase Storage (" + (uploadError.statusCode || "sem código") + "): " +
+      (uploadError.message || "não foi possível enviar o arquivo"));
   }
 
   const { data: signedData, error: signedError } = await bucket.createSignedUrl(objectPath, 900);
