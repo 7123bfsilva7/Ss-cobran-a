@@ -1112,38 +1112,27 @@ async function sendThermalReceiptToPractiPrint({
     lastModified: Date.now()
   });
 
-  // Envia a imagem pronta para um endereço temporário e entrega o link ao PractiPrint.
-  const bucket = db.storage.from("thermal-print-jobs");
-  const uniqueReceiptId = (window.crypto && crypto.randomUUID)
-    ? crypto.randomUUID()
-    : Date.now() + "-" + Math.random().toString(36).slice(2, 12);
-  const objectPath = currentUser.id + "/recibo-" + uniqueReceiptId + ".png";
-
-  // Usa o cliente oficial do Supabase para enviar o PNG como Blob.
   const { data: sessionData, error: sessionError } = await db.auth.getSession();
   if (sessionError || !sessionData?.session?.access_token) {
     throw new Error("Sessão expirada. Entre novamente no aplicativo.");
   }
 
-  const { error: uploadError } = await bucket.upload(objectPath, blob, {
-    contentType: "image/png",
-    cacheControl: "900",
-    upsert: false
+  const bridgeResponse = await fetch("https://ss-cobrancas-print.onrender.com/upload", {
+    method: "POST",
+    headers: {
+      "Authorization": "Bearer " + sessionData.session.access_token,
+      "Content-Type": "image/png"
+    },
+    body: blob
   });
-  if (uploadError) {
-    console.error("Detalhes completos do erro Supabase Storage:", uploadError);
-    throw new Error("Supabase Storage (" + (uploadError.statusCode || "sem código") + " / " +
-      (uploadError.error || "erro") + "): " +
-      (uploadError.message || "não foi possível enviar o arquivo"));
-  }
-
-  const { data: signedData, error: signedError } = await bucket.createSignedUrl(objectPath, 900);
-  if (signedError || !signedData?.signedUrl) {
-    throw new Error("Não foi possível criar o link temporário do recibo: " + (signedError?.message || "link indisponível"));
+  const bridgeData = await bridgeResponse.json().catch(() => ({}));
+  if (!bridgeResponse.ok || !bridgeData.url) {
+    throw new Error("Serviço de impressão (" + bridgeResponse.status + "): " +
+      (bridgeData.error || "não foi possível preparar o recibo"));
   }
 
   const returnUrl = "https://ss-cobranca.vercel.app/";
-  const deepLink = "practiprint://print?url=" + encodeURIComponent(signedData.signedUrl) +
+  const deepLink = "practiprint://print?url=" + encodeURIComponent(bridgeData.url) +
     "&format=58&return_url=" + encodeURIComponent(returnUrl);
 
   if (status) status.textContent = "Recibo enviado. Abrindo PractiPrint…";
