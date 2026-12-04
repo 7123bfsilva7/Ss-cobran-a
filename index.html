@@ -405,13 +405,7 @@
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script>
-    fetch('/assets/nossa-senhora-fundo.b64', { cache: 'force-cache' })
-      .then(response => { if (!response.ok) throw new Error('Imagem indisponível'); return response.text(); })
-      .then(base64 => document.documentElement.style.setProperty('--mary-bg', 'url("data:image/jpeg;base64,' + base64.trim() + '")'))
-      .catch(() => console.warn('Não foi possível carregar a arte de fundo.'));
-  </script>
-  <script src="/config.js"></script>
+<script src="/config.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>
