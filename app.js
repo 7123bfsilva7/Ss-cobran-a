@@ -726,6 +726,76 @@ async function togglePayment(button) {
 $("filter")?.addEventListener("input", renderClients);
 
 /* =====================================================
+   VALIDAÇÃO DE CPF — DÍGITOS VERIFICADORES
+===================================================== */
+function onlyCpfDigits(value) {
+  return String(value || "").replace(/\\D/g, "").slice(0, 11);
+}
+
+function formatCpf(value) {
+  const digits = onlyCpfDigits(value);
+  return digits
+    .replace(/(\\d{3})(\\d)/, "$1.$2")
+    .replace(/(\\d{3})(\\d)/, "$1.$2")
+    .replace(/(\\d{3})(\\d{1,2})$/, "$1-$2");
+}
+
+function validateCpf(value) {
+  const cpf = onlyCpfDigits(value);
+  if (cpf.length !== 11 || /^(\\d)\\1{10}$/.test(cpf)) return false;
+
+  const calculateDigit = (base, factor) => {
+    let total = 0;
+    for (const digit of base) total += Number(digit) * factor--;
+    const remainder = (total * 10) % 11;
+    return remainder === 10 ? 0 : remainder;
+  };
+
+  const first = calculateDigit(cpf.slice(0, 9), 10);
+  if (first !== Number(cpf[9])) return false;
+  const second = calculateDigit(cpf.slice(0, 10), 11);
+  return second === Number(cpf[10]);
+}
+
+function updateCpfValidation() {
+  const input = $("clientCpf");
+  const status = $("clientCpfStatus");
+  if (!input || !status) return true;
+
+  const digits = onlyCpfDigits(input.value);
+  input.setCustomValidity("");
+
+  if (!digits.length) {
+    status.textContent = "CPF opcional. Se informado, os dígitos serão conferidos.";
+    status.style.color = "";
+    return true;
+  }
+
+  if (digits.length < 11) {
+    status.textContent = `Faltam ${11 - digits.length} dígito(s) para completar o CPF.`;
+    status.style.color = "#b7791f";
+    return false;
+  }
+
+  if (validateCpf(digits)) {
+    status.textContent = "CPF válido: os dois dígitos verificadores conferem.";
+    status.style.color = "#16834a";
+    return true;
+  }
+
+  status.textContent = "CPF inválido: confira os números e os dois últimos dígitos.";
+  status.style.color = "#c0392b";
+  input.setCustomValidity("Informe um CPF válido.");
+  return false;
+}
+
+$("clientCpf")?.addEventListener("input", event => {
+  const formatted = formatCpf(event.target.value);
+  event.target.value = formatted;
+  updateCpfValidation();
+});
+
+/* =====================================================
    FORMULÁRIO DE CLIENTES
 ===================================================== */
 
@@ -774,6 +844,12 @@ $("clientForm")?.addEventListener("submit", async event => {
   event.preventDefault();
 
   if (!currentUser) return;
+
+  if (!updateCpfValidation()) {
+    msg("clientFormMessage", "CPF inválido. Confira os números antes de salvar.");
+    $("clientCpf")?.focus();
+    return;
+  }
 
   const data = {
     name: $("clientName")?.value.trim(),
