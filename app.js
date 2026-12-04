@@ -1117,6 +1117,7 @@ function openPage(page) {
 
     const finishTransition = () => {
       if (token !== pageTransitionToken) return;
+      target.removeEventListener("animationend", onEnterAnimationEnd);
       if (current && current !== target) {
         current.classList.add("hidden");
         current.classList.remove("is-leaving");
@@ -1124,7 +1125,11 @@ function openPage(page) {
       target.classList.remove("is-entering");
     };
 
-    target.addEventListener("animationend", finishTransition, { once: true });
+    const onEnterAnimationEnd = event => {
+      if (event.target !== target || event.animationName !== "ssSmoothPageEnter") return;
+      finishTransition();
+    };
+    target.addEventListener("animationend", onEnterAnimationEnd);
     // Fallback para navegadores que não disparem animationend.
     window.setTimeout(finishTransition, 320);
   }
