@@ -3,154 +3,220 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#101d35">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#081326">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="mobile-web-app-capable" content="yes">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/icon.svg">
   <link rel="stylesheet" href="/styles.css">
   <title>SS Cobranças</title>
 </head>
+
 <body>
-<header>
-  <div class="brand">
-    <div class="mark">SS</div>
-    <div>
-      <h1>SS COBRANÇAS</h1>
-      <small>Gestão de recebimentos</small>
+  <header>
+    <div class="brand">
+      <div class="mark">SS</div>
+      <div>
+        <h1>SS COBRANÇAS</h1>
+        <small>SS Variedades · Gestão de recebimentos</small>
+      </div>
     </div>
-  </div>
-  <button id="logout" class="ghost hidden">Sair</button>
-</header>
+    <button id="logout" class="ghost hidden" type="button">Sair</button>
+  </header>
 
-<main>
-  <section id="auth" class="panel">
-    <h2>Acessar sua conta</h2>
-    <p>Entre para sincronizar suas cobranças.</p>
-    <input id="email" type="email" placeholder="E-mail" autocomplete="email">
-    <input id="password" type="password" placeholder="Senha" autocomplete="current-password">
-    <button id="login">Entrar</button>
-    <button id="signup" class="secondary">Criar conta</button>
-    <p id="authmsg" class="muted"></p>
-  </section>
+  <main>
+    <!-- ACESSO -->
+    <section id="auth" class="panel">
+      <div class="brand" style="margin-bottom:24px">
+        <div class="mark">SS</div>
+        <div>
+          <h1>SS COBRANÇAS</h1>
+          <small>Gestão inteligente de recebimentos</small>
+        </div>
+      </div>
 
-  <section id="app" class="hidden">
-    <section class="panel" id="notificationsPanel">
-      <h2>Notificações</h2>
-      <p class="hint">
-        Ative os avisos neste iPhone e escolha em quais horários deseja receber lembretes das parcelas que vencem hoje.
-      </p>
+      <h2>Acesse sua conta</h2>
+      <p class="hint">Entre para acessar seus clientes e cobranças.</p>
 
-      <button type="button" id="enablePush" class="secondary">
-        Ativar notificações neste iPhone
+      <label>
+        E-mail
+        <input id="email" type="email" placeholder="Seu e-mail"
+          autocomplete="email" required>
+      </label>
+
+      <label style="margin-top:12px">
+        Senha
+        <input id="password" type="password" placeholder="Sua senha"
+          autocomplete="current-password" required>
+      </label>
+
+      <button id="login" type="button" style="width:100%;margin-top:18px">
+        Entrar
       </button>
 
-      <p id="pushmsg" class="muted" aria-live="polite"></p>
+      <button id="signup" class="secondary" type="button"
+        style="width:100%;margin-top:10px">
+        Criar minha conta
+      </button>
 
-      <div class="notification-settings">
-        <h3>Preferências de envio</h3>
-
-        <button type="button" id="notificationsMasterToggle" class="toggle-button" aria-pressed="true">
-          Notificações gerais: ativadas
-        </button>
-
-        <button type="button" id="morningToggle" class="toggle-button" aria-pressed="false">
-          Aviso das 07h: desativado
-        </button>
-
-        <button type="button" id="eveningToggle" class="toggle-button" aria-pressed="true">
-          Aviso das 18h: ativado
-        </button>
-
-        <p class="hint">
-          Horários de Brasília. Desativar as notificações gerais pausa os dois horários sem apagar suas preferências individuais.
-        </p>
-
-        <p id="notificationmsg" class="muted" aria-live="polite"></p>
-      </div>
+      <p id="authmsg" class="muted" aria-live="polite"></p>
     </section>
 
-    <div class="stats">
-      <article>
-        <small>Clientes</small>
-        <strong id="clientCount">0</strong>
-      </article>
+    <!-- APLICATIVO -->
+    <section id="app" class="hidden">
 
-      <article>
-        <small>Recebido</small>
-        <strong id="paidTotal">R$ 0,00</strong>
-      </article>
+      <!-- RESUMO -->
+      <section class="panel">
+        <p class="hint" style="margin:0 0 5px">PAINEL DE CONTROLE</p>
+        <h2>Resumo de recebimentos</h2>
+        <p class="hint">Acompanhe suas vendas e cobranças.</p>
 
-      <article>
-        <small>A receber</small>
-        <strong id="openTotal">R$ 0,00</strong>
-      </article>
-    </div>
+        <div class="stats">
+          <article>
+            <small>Clientes cadastrados</small>
+            <strong id="clientCount">0</strong>
+          </article>
 
-    <nav>
-      <button class="tab active" data-tab="new">Nova venda</button>
-      <button class="tab" data-tab="list">Clientes</button>
-    </nav>
+          <article>
+            <small>Total recebido</small>
+            <strong id="paidTotal">R$ 0,00</strong>
+          </article>
 
-    <section id="new" class="panel">
-      <h2>Cadastrar venda</h2>
+          <article>
+            <small>Total a receber</small>
+            <strong id="openTotal">R$ 0,00</strong>
+          </article>
+        </div>
+      </section>
 
-      <form id="saleForm">
-        <label>
-          Nome do cliente
-          <input id="customer" required placeholder="Nome completo">
-        </label>
+      <!-- NOTIFICAÇÕES -->
+      <section class="panel" id="notificationsPanel">
+        <h2>Notificações</h2>
+        <p class="hint">
+          Configure os lembretes automáticos de cobrança neste iPhone.
+        </p>
 
-        <label>
-          WhatsApp
-          <input id="phone" placeholder="DDD + número" inputmode="tel">
-        </label>
+        <button type="button" id="enablePush" class="secondary"
+          style="width:100%">
+          Ativar notificações neste iPhone
+        </button>
 
-        <div class="twocol">
+        <p id="pushmsg" class="muted" aria-live="polite"></p>
+
+        <div class="notification-settings">
+          <h3>Preferências de envio</h3>
+
+          <button type="button" id="notificationsMasterToggle"
+            class="toggle-button" aria-pressed="true">
+            Notificações gerais: ativadas
+          </button>
+
+          <button type="button" id="morningToggle"
+            class="toggle-button" aria-pressed="false">
+            Aviso das 07h: desativado
+          </button>
+
+          <button type="button" id="eveningToggle"
+            class="toggle-button" aria-pressed="true">
+            Aviso das 18h: ativado
+          </button>
+
+          <p class="hint">
+            Horários de Brasília. Desativar as notificações gerais pausa
+            os dois horários sem apagar suas preferências individuais.
+          </p>
+
+          <p id="notificationmsg" class="muted" aria-live="polite"></p>
+        </div>
+      </section>
+
+      <!-- NAVEGAÇÃO ATUAL -->
+      <nav aria-label="Navegação principal">
+        <button class="tab active" data-tab="new" type="button">
+          Nova venda
+        </button>
+        <button class="tab" data-tab="list" type="button">
+          Clientes
+        </button>
+      </nav>
+
+      <!-- NOVA VENDA -->
+      <section id="new" class="panel">
+        <h2>Cadastrar venda</h2>
+        <p class="hint">Registre uma venda e gere suas parcelas.</p>
+
+        <form id="saleForm">
           <label>
-            Valor total (R$)
-            <input id="amount" type="number" min="0.01" step="0.01" required>
+            Nome do cliente
+            <input id="customer" required placeholder="Nome completo">
           </label>
 
           <label>
-            Parcelas
-            <input id="parts" type="number" min="1" max="60" value="1" required>
+            WhatsApp
+            <input id="phone" placeholder="DDD + número" inputmode="tel">
           </label>
+
+          <div class="twocol">
+            <label>
+              Valor total (R$)
+              <input id="amount" type="number" min="0.01"
+                step="0.01" required>
+            </label>
+
+            <label>
+              Quantidade de parcelas
+              <input id="parts" type="number" min="1"
+                max="60" value="1" required>
+            </label>
+          </div>
+
+          <label>
+            Primeiro vencimento
+            <input id="firstDue" type="date" required>
+          </label>
+
+          <label>
+            Observações
+            <textarea id="notes" rows="3"
+              placeholder="Informações adicionais"></textarea>
+          </label>
+
+          <p class="hint">
+            As parcelas vencem mensalmente. Se o mês não tiver o dia
+            escolhido, será utilizado o último dia daquele mês.
+          </p>
+
+          <button type="submit" style="width:100%">
+            Salvar venda
+          </button>
+
+          <p id="formmsg" class="muted" aria-live="polite"></p>
+        </form>
+      </section>
+
+      <!-- CLIENTES E VENDAS -->
+      <section id="list" class="hidden">
+        <div class="panel">
+          <h2>Clientes cadastrados</h2>
+          <input id="filter" type="search"
+            placeholder="Pesquisar cliente pelo nome..."
+            autocomplete="off">
         </div>
 
-        <label>
-          Primeiro vencimento
-          <input id="firstDue" type="date" required>
-        </label>
+        <div id="clients"></div>
+      </section>
 
-        <label>
-          Observações
-          <textarea id="notes" rows="2"></textarea>
-        </label>
-
-        <p class="hint">
-          As parcelas vencem no mesmo dia dos meses seguintes. Se o mês não tiver esse dia, será usado o último dia do mês.
-        </p>
-
-        <button type="submit">Salvar venda</button>
-        <p id="formmsg" class="muted"></p>
-      </form>
     </section>
+  </main>
 
-    <section id="list" class="hidden">
-      <input id="filter" placeholder="Buscar cliente...">
-      <div id="clients"></div>
-    </section>
-  </section>
-</main>
+  <footer>
+    SS Variedades · SS Cobranças
+  </footer>
 
-<footer>
-  SS Variedades · Dados sincronizados na nuvem quando conectado
-</footer>
-
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="/config.js"></script>
-<script src="/app.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="/config.js"></script>
+  <script src="/app.js"></script>
 </body>
 </html>
