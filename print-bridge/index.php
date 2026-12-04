@@ -76,7 +76,7 @@ if ($method === 'POST' && $path === '/upload') {
     jsonResponse(415, ['error' => 'Formato de envio não suportado.', 'content_type' => $contentType]);
   }
   $pngLength = is_string($png) ? strlen($png) : 0;
-  $pngSignatureOk = $pngLength >= 8 && substr($png, 0, 8) === "\\x89PNG\\r\\n\\x1a\\n";
+  $pngSignatureOk = $pngLength >= 8 && substr($png, 0, 8) === hex2bin('89504e470d0a1a0a');
   if (!is_string($png) || $pngLength < 8 || $pngLength > 20 * 1024 * 1024) {
     jsonResponse(400, ['error' => 'Imagem vazia ou acima de 20 MB.', 'received_bytes' => $pngLength, 'content_type' => $contentType]);
   }
