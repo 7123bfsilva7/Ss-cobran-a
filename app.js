@@ -1150,7 +1150,7 @@ async function loadNotificationPreferences() {
 
   if (error) {
     console.error("Erro ao carregar preferências:", error);
-    msg("notificationmsg", "Não foi possível carregar as preferências.");
+    msg("notificationmsg", `Não foi possível carregar as preferências (${error.code || "erro"}): ${error.message || "falha desconhecida"}`);
     return;
   }
 
