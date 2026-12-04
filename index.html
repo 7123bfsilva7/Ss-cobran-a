@@ -48,6 +48,10 @@
           Entrar
         </button>
 
+        <button id="passkeyLogin" class="secondary-btn" type="button">
+          Entrar com Face ID
+        </button>
+
         <button id="signup" class="secondary-btn" type="button">
           Criar minha conta
         </button>
@@ -75,6 +79,15 @@
         <button id="saveProfile" class="primary-btn" type="button">
           Salvar perfil
         </button>
+
+        <div class="passkey-settings">
+          <h3>Segurança</h3>
+          <p>Cadastre uma chave de acesso para entrar com Face ID neste iPhone.</p>
+          <button id="registerPasskey" class="secondary-btn" type="button">
+            Ativar Face ID neste iPhone
+          </button>
+          <p id="passkeyProfileMsg" class="message" aria-live="polite"></p>
+        </div>
 
         <label for="newPassword">Nova senha</label>
         <input id="newPassword" type="password"
